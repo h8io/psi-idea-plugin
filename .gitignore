@@ -5,3 +5,6 @@ build/
 .kotlin/
 *.iml
 out/
+.claude/settings.local.json
+.DS_Store
+*.log

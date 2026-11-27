@@ -1,1 +1,1 @@
-rootProject.name = "intellij-psi"
+rootProject.name = "psi-idea-plugin"
