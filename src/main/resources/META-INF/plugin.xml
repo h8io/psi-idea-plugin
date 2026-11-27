@@ -1,0 +1,38 @@
+<idea-plugin>
+    <id>io.h8.psi</id>
+    <name>Ψ (Psi) Configuration</name>
+    <vendor url="https://github.com/h8io">H8IO</vendor>
+
+    <description><![CDATA[
+    Support for Ψ (Psi), the configuration format of <a href="https://cfg.h8.io/psi/">cfg</a>:
+    files <code>.psi</code>, <code>.ψ</code> and <code>.Ψ</code>.
+    <ul>
+      <li>Syntax highlighting, configurable colours, substitutions and escapes inside values</li>
+      <li>Syntax errors as cfg-psi itself reports them, with its messages and hints</li>
+      <li>Structure view and folding of maps, sequences, blocks opened by indentation, block strings and comments</li>
+      <li>Go to the key a substitution refers to, and completion of keys in substitutions and of directive names</li>
+      <li>Comments (nested <code>/* */</code> included), brace and quote matching</li>
+    </ul>
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType name="Psi" implementationClass="io.h8.psi.idea.PsiCfgFileType" fieldName="INSTANCE"
+                  language="Psi" extensions="psi;ψ;Ψ"/>
+        <lang.parserDefinition language="Psi" implementationClass="io.h8.psi.idea.parser.PsiCfgParserDefinition"/>
+        <lang.syntaxHighlighterFactory language="Psi"
+                                       implementationClass="io.h8.psi.idea.highlight.PsiCfgSyntaxHighlighterFactory"/>
+        <colorSettingsPage implementation="io.h8.psi.idea.highlight.PsiCfgColorSettingsPage"/>
+        <annotator language="Psi" implementationClass="io.h8.psi.idea.highlight.PsiCfgAnnotator"/>
+        <externalAnnotator language="Psi" implementationClass="io.h8.psi.idea.check.PsiCfgExternalAnnotator"/>
+        <lang.commenter language="Psi" implementationClass="io.h8.psi.idea.editor.PsiCfgCommenter"/>
+        <lang.braceMatcher language="Psi" implementationClass="io.h8.psi.idea.editor.PsiCfgBraceMatcher"/>
+        <lang.quoteHandler language="Psi" implementationClass="io.h8.psi.idea.editor.PsiCfgQuoteHandler"/>
+        <lang.foldingBuilder language="Psi" implementationClass="io.h8.psi.idea.editor.PsiCfgFoldingBuilder"/>
+        <lang.psiStructureViewFactory language="Psi"
+                                      implementationClass="io.h8.psi.idea.structure.PsiCfgStructureViewFactory"/>
+        <completion.contributor language="Psi"
+                                implementationClass="io.h8.psi.idea.completion.PsiCfgCompletionContributor"/>
+    </extensions>
+</idea-plugin>

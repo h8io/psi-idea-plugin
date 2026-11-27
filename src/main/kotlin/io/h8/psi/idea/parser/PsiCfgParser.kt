@@ -1,0 +1,310 @@
+package io.h8.psi.idea.parser
+
+import com.intellij.lang.ASTNode
+import com.intellij.lang.PsiBuilder
+import com.intellij.lang.PsiParser
+import com.intellij.psi.tree.IElementType
+import io.h8.psi.idea.lexer.PsiCfgTokenTypes as T
+import io.h8.psi.idea.parser.PsiCfgElementTypes as E
+
+/**
+ * The parser of the editor: it builds the tree that structure, folding and navigation read, and reports nothing. Any
+ * input gives a tree, what it cannot place left as tokens where they stand; cfg-psi reports the errors.
+ *
+ * Indentation is read as cfg-psi reads it (format.md §4): at the top level and inside `{…}`, never inside `[…]` or a
+ * directive's `(…)`; a `key:` ending its line opens a block of the lines indented deeper, holding fields, `- `
+ * elements or one value; a line starting further left ends it, and a `}` ends every block opened inside its own.
+ */
+class PsiCfgParser : PsiParser {
+    override fun parse(root: IElementType, builder: PsiBuilder): ASTNode {
+        val marker = builder.mark()
+        Parsing(builder).document()
+        marker.done(root)
+        return builder.treeBuilt
+    }
+}
+
+private class Parsing(private val b: PsiBuilder) {
+    private val text: CharSequence = b.originalText
+
+    /** Where the items of a block end: at its `}`, at a line starting left of its width, or at the end of the source. */
+    private sealed interface Region
+
+    private object Top : Region
+
+    private object Braced : Region
+
+    private class Indented(val width: Int) : Region
+
+    fun document() {
+        items(Top)
+        while (!b.eof()) b.advanceLexer()
+    }
+
+    private val token: IElementType? get() = b.tokenType
+
+    /** The column of the current token, from 0. */
+    private fun column(): Int {
+        val offset = b.currentOffset
+        var p = offset
+        while (p > 0 && text[p - 1] != '\n' && text[p - 1] != '\r') p--
+        return offset - p
+    }
+
+    /** Whether the current token starts its line: a newline outside comments between it and the token before it. */
+    private fun atLineStart(): Boolean {
+        var i = -1
+        while (true) {
+            val type = b.rawLookup(i) ?: return true
+            if (type == T.WHITE_SPACE) {
+                val start = b.rawTokenTypeStart(i)
+                val end = b.rawTokenTypeStart(i + 1)
+                for (k in start until end) if (text[k] == '\n' || text[k] == '\r') return true
+            } else if (!T.COMMENTS.contains(type)) return false
+            i--
+        }
+    }
+
+    private fun ends(region: Region): Boolean {
+        if (b.eof()) return true
+        return when (region) {
+            Top -> false
+            Braced -> token == T.RBRACE
+            is Indented ->
+                token == T.RBRACE || token == T.RBRACKET || token == T.RPAREN ||
+                    (atLineStart() && column() < region.width)
+        }
+    }
+
+    /** The fields, injections and other items of a block, up to where `region` ends. */
+    private fun items(region: Region) {
+        while (!ends(region)) {
+            val before = b.currentOffset
+            when (token) {
+                T.COMMA -> b.advanceLexer()
+                T.RBRACE, T.RBRACKET, T.RPAREN -> b.advanceLexer()
+                T.KEY, T.QUOTED_KEY -> field()
+                T.DASH -> indentedSequence(column())
+                else -> if (!value()) b.advanceLexer()
+            }
+            if (b.currentOffset == before && !b.eof()) b.advanceLexer()
+        }
+    }
+
+    private fun field() {
+        val field = b.mark()
+        val keyColumn = column()
+        keyPath()
+        when (token) {
+            T.COLON, T.REPLACE -> {
+                b.advanceLexer()
+                fieldValue(keyColumn)
+            }
+            T.LBRACE -> map()
+            T.TAG -> fieldValue(keyColumn)
+            else -> {}
+        }
+        field.done(E.FIELD)
+    }
+
+    private fun keyPath() {
+        val path = b.mark()
+        key()
+        while (token == T.DOT) {
+            b.advanceLexer()
+            if (token == T.KEY || token == T.QUOTED_KEY) key() else break
+        }
+        path.done(E.KEY_PATH)
+    }
+
+    private fun key() {
+        val key = b.mark()
+        b.advanceLexer()
+        key.done(E.KEY)
+    }
+
+    /** What follows a `:`: tags, then a value on the same line, or a block indented deeper than the key below it. */
+    private fun fieldValue(keyColumn: Int) {
+        while (token == T.TAG && !atLineStart()) b.advanceLexer()
+        if (b.eof()) return
+        if (atLineStart()) {
+            val column = column()
+            if (column > keyColumn && !closes()) indentedBlock(column)
+        } else value()
+    }
+
+    private fun closes(): Boolean = token == T.RBRACE || token == T.RBRACKET || token == T.RPAREN
+
+    /** A block opened by indentation at `width`: `- ` elements, fields, or one value. */
+    private fun indentedBlock(width: Int) {
+        when {
+            token == T.DASH -> indentedSequence(width)
+            token == T.KEY || token == T.QUOTED_KEY -> indentedMap(width)
+            isInjection() && nextLineContinues(width) -> indentedMap(width)
+            else -> value()
+        }
+    }
+
+    private fun indentedMap(width: Int) {
+        val map = b.mark()
+        items(Indented(width))
+        map.done(E.MAP)
+    }
+
+    /** Whether the current token is a substitution or a directive followed by `*`. */
+    private fun isInjection(): Boolean {
+        if (token != T.SUBSTITUTION && token != T.DIRECTIVE) return false
+        val probe = b.mark()
+        b.advanceLexer()
+        if (token == T.LPAREN) {
+            var depth = 0
+            while (!b.eof()) {
+                if (token == T.LPAREN) depth++
+                if (token == T.RPAREN && --depth == 0) {
+                    b.advanceLexer()
+                    break
+                }
+                b.advanceLexer()
+            }
+        }
+        val star = token == T.STAR
+        probe.rollbackTo()
+        return star
+    }
+
+    /** Whether, past the current line, another line of the block at `width` follows: two items make a map. */
+    private fun nextLineContinues(width: Int): Boolean {
+        val probe = b.mark()
+        b.advanceLexer()
+        while (!b.eof() && !atLineStart()) b.advanceLexer()
+        val continues = !b.eof() && column() == width && !closes()
+        probe.rollbackTo()
+        return continues
+    }
+
+    /** `- ` elements, each starting a line at `width`; the first may stand after another `- `. */
+    private fun indentedSequence(width: Int) {
+        val sequence = b.mark()
+        var first = true
+        while (token == T.DASH && (first || (atLineStart() && column() == width))) {
+            element()
+            first = false
+        }
+        sequence.done(E.SEQUENCE)
+    }
+
+    private fun element() {
+        val element = b.mark()
+        val dashColumn = column()
+        b.advanceLexer()
+        while (token == T.TAG && !atLineStart()) b.advanceLexer()
+        when {
+            b.eof() -> {}
+            atLineStart() -> {
+                val column = column()
+                if (column > dashColumn && !closes()) indentedBlock(column)
+            }
+            token == T.DASH -> indentedSequence(column())
+            token == T.KEY || token == T.QUOTED_KEY -> indentedMap(column())
+            else -> value()
+        }
+        element.done(E.ELEMENT)
+    }
+
+    /** A value with its tags; false, nothing consumed but the tags, if none starts here. */
+    private fun value(): Boolean {
+        while (token == T.TAG) b.advanceLexer()
+        when (token) {
+            T.LBRACE -> map()
+            T.LBRACKET -> sequence()
+            T.SCALAR, T.NULL, T.STRING, T.RAW_STRING, T.TEXT_BLOCK, T.RAW_TEXT_BLOCK -> leaf(E.SCALAR)
+            T.SUBSTITUTION -> injectable(leaf(E.SUBSTITUTION))
+            T.DIRECTIVE -> injectable(directive())
+            T.KEY, T.QUOTED_KEY -> field()
+            else -> return false
+        }
+        return true
+    }
+
+    private fun leaf(type: IElementType): PsiBuilder.Marker {
+        val marker = b.mark()
+        b.advanceLexer()
+        marker.done(type)
+        return marker
+    }
+
+    /** A substitution or a directive, which a `*` right after it makes an injection. */
+    private fun injectable(done: PsiBuilder.Marker) {
+        if (token == T.STAR) {
+            val injection = done.precede()
+            b.advanceLexer()
+            injection.done(E.INJECTION)
+        }
+    }
+
+    private fun map() {
+        val map = b.mark()
+        b.advanceLexer()
+        items(Braced)
+        if (token == T.RBRACE) b.advanceLexer()
+        map.done(E.MAP)
+    }
+
+    private fun sequence() {
+        val sequence = b.mark()
+        b.advanceLexer()
+        while (!b.eof() && token != T.RBRACKET && token != T.RBRACE && token != T.RPAREN) {
+            val before = b.currentOffset
+            when (token) {
+                T.COMMA -> b.advanceLexer()
+                T.DASH -> b.advanceLexer()
+                else -> if (!value()) b.advanceLexer()
+            }
+            if (b.currentOffset == before && !b.eof()) b.advanceLexer()
+        }
+        if (token == T.RBRACKET) b.advanceLexer()
+        sequence.done(E.SEQUENCE)
+    }
+
+    private fun directive(): PsiBuilder.Marker {
+        val directive = b.mark()
+        b.advanceLexer()
+        if (token == T.LPAREN && !atLineStart()) arguments()
+        directive.done(E.DIRECTIVE)
+        return directive
+    }
+
+    private fun arguments() {
+        val arguments = b.mark()
+        b.advanceLexer()
+        while (!b.eof() && token != T.RPAREN && token != T.RBRACE && token != T.RBRACKET) {
+            val before = b.currentOffset
+            when (token) {
+                T.COMMA -> b.advanceLexer()
+                T.KEY, T.QUOTED_KEY -> {
+                    val argument = b.mark()
+                    key()
+                    if (token == T.COLON) {
+                        b.advanceLexer()
+                        if (!atLineStart() && isLiteral()) b.advanceLexer()
+                    }
+                    argument.done(E.ARGUMENT)
+                }
+                else -> if (isLiteral()) leafArgument() else b.advanceLexer()
+            }
+            if (b.currentOffset == before && !b.eof()) b.advanceLexer()
+        }
+        if (token == T.RPAREN) b.advanceLexer()
+        arguments.done(E.ARGUMENTS)
+    }
+
+    private fun isLiteral(): Boolean =
+        token == T.SCALAR || token == T.NULL || token == T.STRING || token == T.RAW_STRING ||
+            token == T.SUBSTITUTION || token == T.TEXT_BLOCK || token == T.RAW_TEXT_BLOCK
+
+    private fun leafArgument() {
+        val argument = b.mark()
+        b.advanceLexer()
+        argument.done(E.ARGUMENT)
+    }
+}

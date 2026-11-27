@@ -1,0 +1,198 @@
+package io.h8.psi.idea.lexer
+
+import com.intellij.lexer.LexerBase
+import com.intellij.psi.tree.IElementType
+import io.h8.psi.idea.lexer.PsiCfgTokenTypes as T
+
+/**
+ * The lexer of the editor: lenient, it never fails and reports nothing; cfg-psi's own lexer and parser report the
+ * errors (`Psi.check`).
+ *
+ * cfg-psi's lexer is driven by the parser, which asks for the next token in key mode or in value mode. Here the role
+ * of a word is told by looking ahead instead, by the same rule: a key path is keys joined by dots, followed by a `:` or
+ * `:=` with whitespace or the end of the line after it, or by a `{`. Anything else in that place is a value, so
+ * `url: http://host:8080` stays one scalar. A multi-line string and a nested comment are one token each, so every
+ * token can be lexed from its own start; the only state is being inside a dotted key, where `.` is a token.
+ */
+class PsiCfgLexer : LexerBase() {
+    private var buffer: CharSequence = ""
+    private var end = 0
+    private var tokenStart = 0
+    private var tokenEnd = 0
+    private var tokenType: IElementType? = null
+    private var state = INITIAL
+
+    override fun start(buffer: CharSequence, startOffset: Int, endOffset: Int, initialState: Int) {
+        this.buffer = buffer
+        this.end = endOffset
+        this.tokenEnd = startOffset
+        this.state = initialState
+        advance()
+    }
+
+    override fun getState(): Int = state
+
+    override fun getTokenType(): IElementType? = tokenType
+
+    override fun getTokenStart(): Int = tokenStart
+
+    override fun getTokenEnd(): Int = tokenEnd
+
+    override fun getBufferSequence(): CharSequence = buffer
+
+    override fun getBufferEnd(): Int = end
+
+    override fun advance() {
+        tokenStart = tokenEnd
+        if (tokenStart >= end) {
+            tokenType = null
+            return
+        }
+        val inKeyPath = state == IN_KEY_PATH
+        state = INITIAL
+        val p = tokenStart
+        val c = buffer[p]
+        when {
+            isWhitespace(c) -> {
+                var q = p + 1
+                while (q < end && isWhitespace(buffer[q])) q++
+                token(T.WHITE_SPACE, q)
+            }
+            c == '/' && at(p + 1, '/') -> token(T.LINE_COMMENT, lineEnd(p))
+            c == '/' && at(p + 1, '*') -> blockComment(p)
+            c == '*' && at(p + 1, '/') -> token(T.BAD_CHARACTER, p + 2)
+            inKeyPath && c == '.' -> {
+                token(T.DOT, p + 1)
+                state = IN_KEY_PATH
+            }
+            inKeyPath && (isKeyStart(c) || c == '`') -> key(p)
+            c == '{' -> token(T.LBRACE, p + 1)
+            c == '}' -> token(T.RBRACE, p + 1)
+            c == '[' -> token(T.LBRACKET, p + 1)
+            c == ']' -> token(T.RBRACKET, p + 1)
+            c == '(' -> token(T.LPAREN, p + 1)
+            c == ')' -> token(T.RPAREN, p + 1)
+            c == ',' -> token(T.COMMA, p + 1)
+            c == '*' -> token(T.STAR, p + 1)
+            c == ':' && at(p + 1, '=') -> token(T.REPLACE, p + 2)
+            c == ':' -> token(T.COLON, p + 1)
+            c == '-' && (p + 1 >= end || isWhitespace(buffer[p + 1])) -> token(T.DASH, p + 1)
+            c == '@' -> token(T.TAG, name(p + 1))
+            c == '#' -> token(T.DIRECTIVE, name(p + 1))
+            c == '"' && at(p + 1, '"') && at(p + 2, '"') -> token(T.TEXT_BLOCK, textBlock(p + 3, '"'))
+            c == '\'' && at(p + 1, '\'') && at(p + 2, '\'') -> token(T.RAW_TEXT_BLOCK, textBlock(p + 3, '\''))
+            c == '"' -> token(T.STRING, string(p + 1))
+            c == '\'' -> token(T.RAW_STRING, rawString(p + 1))
+            c == '`' -> key(p)
+            isKeyStart(c) && isKeyPath(p) -> key(p)
+            else -> scalar(p)
+        }
+    }
+
+    private fun token(type: IElementType, tokenEnd: Int) {
+        tokenType = type
+        this.tokenEnd = tokenEnd
+    }
+
+    private fun at(p: Int, c: Char): Boolean = Scan.at(buffer, p, end, c)
+
+    private fun lineEnd(p: Int): Int = Scan.lineEnd(buffer, p, end)
+
+    private fun keyEnd(p: Int): Int = Scan.keyEnd(buffer, p, end)
+
+    private fun string(p: Int): Int = Scan.string(buffer, p, end)
+
+    private fun rawString(p: Int): Int = Scan.rawString(buffer, p, end)
+
+    private fun textBlock(p: Int, quote: Char): Int = Scan.textBlock(buffer, p, end, quote)
+
+    private fun substitution(p: Int): Int = Scan.substitution(buffer, p, end)
+
+    private fun blockComment(p: Int) {
+        val doc = at(p + 2, '*') && !at(p + 3, '/')
+        var depth = 1
+        var q = p + 2
+        while (q < end && depth > 0) {
+            if (buffer[q] == '/' && at(q + 1, '*')) {
+                depth++
+                q += 2
+            } else if (buffer[q] == '*' && at(q + 1, '/')) {
+                depth--
+                q += 2
+            } else q++
+        }
+        token(if (doc) T.DOC_COMMENT else T.BLOCK_COMMENT, q)
+    }
+
+    /** A key at `p`, bare or in backticks; inside a dotted key if a `.` and another key follow. */
+    private fun key(p: Int) {
+        val q = keyEnd(p)
+        token(if (buffer[p] == '`') T.QUOTED_KEY else T.KEY, q)
+        if (at(q, '.') && q + 1 < end && (isKeyStart(buffer[q + 1]) || buffer[q + 1] == '`')) state = IN_KEY_PATH
+    }
+
+    /** The end of the name of a tag or a directive, whose sign stands before `p`. */
+    private fun name(p: Int): Int =
+        if (p < end && (isKeyStart(buffer[p]) || buffer[p] == '`')) keyEnd(p) else p
+
+    /** Whether a key path starting at `p` is followed by what makes it one: `:` or `:=` and whitespace, or `{`. */
+    private fun isKeyPath(p: Int): Boolean {
+        var q = p
+        while (true) {
+            if (q >= end || !(isKeyStart(buffer[q]) || buffer[q] == '`')) return false
+            val k = keyEnd(q)
+            if (!Scan.isWholeKey(buffer, q, k)) return false
+            q = k
+            if (at(q, '.')) q++ else break
+        }
+        while (q < end && (buffer[q] == ' ' || buffer[q] == '\t')) q++
+        if (q >= end) return false
+        return when (buffer[q]) {
+            '{' -> true
+            ':' -> {
+                val next = if (at(q + 1, '=')) q + 2 else q + 1
+                next >= end || isWhitespace(buffer[next])
+            }
+            else -> false
+        }
+    }
+
+    /** An unquoted scalar: to whitespace, `,`, `}`, `]`, or a `)` it did not open. */
+    private fun scalar(p: Int) {
+        var q = p
+        var parens = 0
+        loop@ while (q < end) {
+            when (buffer[q]) {
+                ',', '}', ']' -> break@loop
+                ')' -> if (parens == 0) break@loop else {
+                    parens--
+                    q++
+                }
+                '(' -> {
+                    parens++
+                    q++
+                }
+                '$' -> q = if (at(q + 1, '{')) substitution(q + 2) else q + 1
+                else -> if (isWhitespace(buffer[q])) break@loop else q++
+            }
+        }
+        if (q == p) q = p + 1
+        val whole = Interpolation.wholeSubstitution(buffer, p, q)
+        when {
+            whole == q -> token(T.SUBSTITUTION, q)
+            // `$a*`: the star after a substitution makes it an injection
+            whole == q - 1 && buffer[q - 1] == '*' -> token(T.SUBSTITUTION, q - 1)
+            q - p == 4 && buffer.subSequence(p, q).toString() == "null" -> token(T.NULL, q)
+            else -> token(T.SCALAR, q)
+        }
+    }
+
+    companion object {
+        const val INITIAL = 0
+        const val IN_KEY_PATH = 1
+
+        private fun isWhitespace(c: Char): Boolean = Scan.isWhitespace(c)
+
+        private fun isKeyStart(c: Char): Boolean = Scan.isKeyStart(c)
+    }
+}

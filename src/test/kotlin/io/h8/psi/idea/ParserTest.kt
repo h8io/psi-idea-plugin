@@ -1,0 +1,162 @@
+package io.h8.psi.idea
+
+import com.intellij.psi.PsiErrorElement
+import com.intellij.psi.impl.DebugUtil
+import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import io.h8.psi.idea.psi.PsiCfgElement
+import io.h8.psi.idea.psi.PsiCfgField
+import io.h8.psi.idea.psi.PsiCfgFile
+import io.h8.psi.idea.psi.PsiCfgInjection
+import io.h8.psi.idea.psi.PsiCfgMap
+import io.h8.psi.idea.psi.PsiCfgScalar
+import io.h8.psi.idea.psi.PsiCfgSequence
+
+class ParserTest : BasePlatformTestCase() {
+    private fun parse(text: String): PsiCfgFile = myFixture.configureByText("t.psi", text) as PsiCfgFile
+
+    private fun outline(file: PsiCfgFile): String {
+        val out = StringBuilder()
+        fun walk(element: com.intellij.psi.PsiElement, depth: Int) {
+            val line = when (element) {
+                is PsiCfgField -> "field " + element.keyPath.text + (if (element.replaces) " :=" else "") +
+                    (element.tag?.let { " @$it" } ?: "")
+                is PsiCfgMap -> if (element.braced) "{map}" else "map"
+                is PsiCfgSequence -> if (element.bracketed) "[seq]" else "seq"
+                is PsiCfgElement -> "-"
+                is PsiCfgScalar -> "scalar " + element.text.lineSequence().first()
+                is PsiCfgInjection -> "inject " + element.text
+                else -> null
+            }
+            val next = if (line != null) {
+                out.append("  ".repeat(depth)).append(line).append('\n')
+                depth + 1
+            } else depth
+            if (element !is PsiCfgInjection) for (child in element.children) walk(child, next)
+        }
+        walk(file, 0)
+        return out.toString().trimEnd()
+    }
+
+    fun testBracedAndIndented() {
+        val file = parse(
+            """
+            server:
+              host: example.com
+              ports:
+                - 80
+                - 443
+              tls { enabled: true, protocols: [TLSv1.3] }
+            a.b := @t x
+            """.trimIndent(),
+        )
+        assertEquals(
+            """
+            field server
+              map
+                field host
+                  scalar example.com
+                field ports
+                  seq
+                    -
+                      scalar 80
+                    -
+                      scalar 443
+                field tls
+                  {map}
+                    field enabled
+                      scalar true
+                    field protocols
+                      [seq]
+                        scalar TLSv1.3
+            field a.b := @t
+              scalar x
+            """.trimIndent(),
+            outline(file),
+        )
+    }
+
+    fun testMapElements() {
+        val file = parse(
+            """
+            servers:
+              - host: a
+                port: 1
+              - host: b
+            top: 1
+            """.trimIndent(),
+        )
+        assertEquals(
+            """
+            field servers
+              seq
+                -
+                  map
+                    field host
+                      scalar a
+                    field port
+                      scalar 1
+                -
+                  map
+                    field host
+                      scalar b
+            field top
+              scalar 1
+            """.trimIndent(),
+            outline(file),
+        )
+    }
+
+    fun testInjectionsAndDirectives() {
+        val file = parse("#include(file: \"x\")*\nb { \$a*, x: 3 }\nc: [\$d*, e]")
+        assertEquals(
+            """
+            inject #include(file: "x")*
+            field b
+              {map}
+                inject ${'$'}a*
+                field x
+                  scalar 3
+            field c
+              [seq]
+                inject ${'$'}d*
+                scalar e
+            """.trimIndent(),
+            outline(file),
+        )
+    }
+
+    fun testBraceClosesIndentedBlocks() {
+        val file = parse("a {\n  b:\n    c: 1 }\nd: 2")
+        assertEquals(
+            """
+            field a
+              {map}
+                field b
+                  map
+                    field c
+                      scalar 1
+            field d
+              scalar 2
+            """.trimIndent(),
+            outline(file),
+        )
+    }
+
+    /** Every source gives a tree holding all of its text, and no error: cfg-psi reports them. */
+    fun testCorpusParsesWhole() {
+        for (source in LexerTest.corpus()) {
+            val text = source.readText()
+            val file = parse(text)
+            assertEquals(source.name, text, file.text)
+            assertEmpty(source.name, PsiTreeUtil.findChildrenOfType(file, PsiErrorElement::class.java))
+            DebugUtil.psiToString(file, true)
+        }
+    }
+
+    fun testBrokenInputStillParses() {
+        for (text in listOf("a:", "{", "}", "]", "a: [", "a: {b: ", "#x(", "- ", "a:\n  - x\n b: 1", "\"\"\"\nabc", "`a")) {
+            assertEquals(text, parse(text).text)
+        }
+    }
+}
