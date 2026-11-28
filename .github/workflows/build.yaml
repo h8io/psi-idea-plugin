@@ -19,6 +19,18 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew test buildPlugin verifyPluginProjectConfiguration
+      # Signing here too finds a broken secret or an expired certificate before a release does
+      - name: Sign the plugin
+        env:
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$JETBRAINS_CERTIFICATE_CHAIN" ]; then
+            echo "No signing secrets, as in a pull request from a fork: the plugin is not signed"
+          else
+            ./gradlew verifyPluginSignature
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: plugin

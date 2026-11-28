@@ -27,7 +27,8 @@ The version comes from git tags (axion-release): `X.Y.Z` on a commit tagged `vX.
 patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./gradlew currentVersion` prints it. There
 is no version in `gradle.properties`, and CI checks out the full history so that the tags are there. Pushing a tag
 `vX.Y.Z` that points at the head of `main` releases: `release.yaml` checks both, builds, and creates the GitHub release
-with the plugin's zip.
+with the plugin's zip, signed. The signing key comes from the secrets `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`
+and `JETBRAINS_PRIVATE_KEY_PASSWORD`; without them `signPlugin` is skipped, CI says so and a release fails.
 
 ### Checking a change
 

@@ -52,10 +52,26 @@ jobs:
 
       - run: ./gradlew test buildPlugin verifyPluginProjectConfiguration
 
+      # signPlugin skips itself without the secrets, and a release must not go out unsigned
+      - name: Sign the plugin
+        env:
+          JETBRAINS_CERTIFICATE_CHAIN: ${{ secrets.JETBRAINS_CERTIFICATE_CHAIN }}
+          JETBRAINS_PRIVATE_KEY: ${{ secrets.JETBRAINS_PRIVATE_KEY }}
+          JETBRAINS_PRIVATE_KEY_PASSWORD: ${{ secrets.JETBRAINS_PRIVATE_KEY_PASSWORD }}
+        run: |
+          if [ -z "$JETBRAINS_CERTIFICATE_CHAIN" ] || [ -z "$JETBRAINS_PRIVATE_KEY" ]; then
+            echo "The signing secrets are missing" >&2
+            exit 1
+          fi
+          ./gradlew verifyPluginSignature
+
+      # The signed archive goes out under the plain name: it is the only one released
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF#refs/tags/}"
-          gh release create "$TAG" build/distributions/psi-idea-plugin-"${TAG#v}".zip \
-            --title "$TAG" --generate-notes --latest
+          ZIP="psi-idea-plugin-${TAG#v}.zip"
+          mkdir -p release
+          cp build/distributions/"psi-idea-plugin-${TAG#v}-signed.zip" release/"$ZIP"
+          gh release create "$TAG" release/"$ZIP" --title "$TAG" --generate-notes --latest
