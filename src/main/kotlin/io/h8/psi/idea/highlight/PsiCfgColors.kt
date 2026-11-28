@@ -12,8 +12,18 @@ object PsiCfgColors {
     @JvmField val STRING = createTextAttributesKey("PSI_STRING", D.STRING)
     @JvmField val NULL = createTextAttributesKey("PSI_NULL", D.KEYWORD)
     @JvmField val TAG = createTextAttributesKey("PSI_TAG", D.METADATA)
-    @JvmField val DIRECTIVE = createTextAttributesKey("PSI_DIRECTIVE", D.PREDEFINED_SYMBOL)
-    @JvmField val SUBSTITUTION = createTextAttributesKey("PSI_SUBSTITUTION", D.TEMPLATE_LANGUAGE_COLOR)
+    // The keys below fall back to colours the bundled schemes give a foreground (the classic Default aside, for the
+    // formatter): TEMPLATE_LANGUAGE_COLOR and PREDEFINED_SYMBOL, the obvious ones, are a faint background and an italic
+    // there, the text left plain.
+    @JvmField val DIRECTIVE = createTextAttributesKey("PSI_DIRECTIVE", D.KEYWORD)
+    /** What a substitution is written with, `$`, `${`, `?`, `;`, `}`; its path and formatter have their own. */
+    @JvmField val SUBSTITUTION = createTextAttributesKey("PSI_SUBSTITUTION", D.KEYWORD)
+    /** A key of a substitution's path, a key as much as the one it refers to. */
+    @JvmField val SUBSTITUTION_PATH = createTextAttributesKey("PSI_SUBSTITUTION_PATH", KEY)
+    /** A formatter's name: called, but FUNCTION_CALL is the plain text in every bundled scheme, so a declaration's colour. */
+    @JvmField val FORMATTER = createTextAttributesKey("PSI_FORMATTER", D.FUNCTION_DECLARATION)
+    /** The `*` that spreads a substitution or a directive among fields or elements. */
+    @JvmField val SPREAD = createTextAttributesKey("PSI_SPREAD", D.KEYWORD)
     @JvmField val MARKER = createTextAttributesKey("PSI_MARKER", D.METADATA)
     @JvmField val ESCAPE = createTextAttributesKey("PSI_ESCAPE", D.VALID_STRING_ESCAPE)
     @JvmField val OPERATOR = createTextAttributesKey("PSI_OPERATOR", D.OPERATION_SIGN)

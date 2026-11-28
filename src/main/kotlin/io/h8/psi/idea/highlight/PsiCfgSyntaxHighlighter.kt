@@ -32,7 +32,7 @@ class PsiCfgSyntaxHighlighter : SyntaxHighlighterBase() {
             T.DIRECTIVE to PsiCfgColors.DIRECTIVE,
             T.COLON to PsiCfgColors.OPERATOR,
             T.REPLACE to PsiCfgColors.OPERATOR,
-            T.STAR to PsiCfgColors.OPERATOR,
+            T.STAR to PsiCfgColors.SPREAD,
             T.DASH to PsiCfgColors.OPERATOR,
             T.DOT to PsiCfgColors.DOT,
             T.COMMA to PsiCfgColors.COMMA,
