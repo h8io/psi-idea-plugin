@@ -16,6 +16,7 @@ this repository follows it and never decides it. A question about what a constru
 ./gradlew test --tests io.h8.psi.idea.LexerTest       # one class
 ./gradlew buildPlugin                                 # build/distributions/psi-idea-plugin-*.zip
 ./gradlew verifyPluginProjectConfiguration            # plugin.xml and build settings
+./gradlew verifyPluginStructure                       # plugin.xml as JetBrains Marketplace checks it
 ./gradlew runIde                                      # a sandbox IDE with the plugin
 ```
 
@@ -34,7 +35,7 @@ first version only by hand, so on the first tag that job fails.
 
 ### Checking a change
 
-- `./gradlew test buildPlugin verifyPluginProjectConfiguration`, which is what CI runs.
+- `./gradlew test buildPlugin verifyPluginProjectConfiguration verifyPluginStructure`, which is what CI runs.
 - A change to what the editor shows is tried in `runIde` as well: the tests cover the lexer, the parser, the
   references and the checks, not how a scheme paints or how a fold looks.
 - Report what was checked, and any check that could not be run.
