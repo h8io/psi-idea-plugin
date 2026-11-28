@@ -10,6 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the version is read from the last tag, which a shallow clone does not have
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
