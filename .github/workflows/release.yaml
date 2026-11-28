@@ -50,7 +50,7 @@ jobs:
             exit 1
           fi
 
-      - run: ./gradlew test buildPlugin verifyPluginProjectConfiguration
+      - run: ./gradlew test buildPlugin verifyPluginProjectConfiguration verifyPluginStructure
 
       # signPlugin skips itself without the secrets, and a release must not go out unsigned
       - name: Sign the plugin
