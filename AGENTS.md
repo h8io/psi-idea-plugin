@@ -23,6 +23,10 @@ JDK 25: IntelliJ 2026.3 runs on JBR 25 and the platform's Gradle plugin compiles
 (`gradle.properties`) is the oldest build claimed; lowering it to builds that run on an older Java means compiling
 for that Java and checking on those IDEs (`verifyPlugin`), not editing the number alone.
 
+The version comes from git tags (axion-release): `X.Y.Z` on a commit tagged `vX.Y.Z` with a clean tree, the next
+patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./gradlew currentVersion` prints it. There
+is no version in `gradle.properties`, and CI checks out the full history so that the tags are there.
+
 ### Checking a change
 
 - `./gradlew test buildPlugin verifyPluginProjectConfiguration`, which is what CI runs.
