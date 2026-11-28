@@ -75,3 +75,44 @@ jobs:
           mkdir -p release
           cp build/distributions/"psi-idea-plugin-${TAG#v}-signed.zip" release/"$ZIP"
           gh release create "$TAG" release/"$ZIP" --title "$TAG" --generate-notes --latest
+
+      # The publish job uploads these very bytes, so that a rerun of it alone needs no build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin
+          path: release/*.zip
+          if-no-files-found: error
+
+  # A job of its own, so that it can be rerun alone. It comes after the GitHub release because JetBrains Marketplace
+  # takes a plugin's first version only by hand on its site: on the first tag this job fails, and the release's zip is
+  # what to upload there.
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: plugin
+
+      - name: Publish to JetBrains Marketplace
+        env:
+          JETBRAINS_PUBLISH_TOKEN: ${{ secrets.JETBRAINS_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$JETBRAINS_PUBLISH_TOKEN" ]; then
+            echo "The secret JETBRAINS_PUBLISH_TOKEN is missing" >&2
+            exit 1
+          fi
+          TAG="${GITHUB_REF#refs/tags/}"
+          ZIP="psi-idea-plugin-${TAG#v}.zip"
+          # the plugin's <id>, read from the archive uploaded, not repeated here
+          ID=$(unzip -p "$ZIP" "psi-idea-plugin/lib/psi-idea-plugin-${TAG#v}.jar" > plugin.jar &&
+            unzip -p plugin.jar META-INF/plugin.xml | sed -n 's|.*<id>\(.*\)</id>.*|\1|p' | head -1)
+          echo "Uploading $ZIP as $ID"
+          curl --fail-with-body --silent --show-error \
+            --header "Authorization: Bearer $JETBRAINS_PUBLISH_TOKEN" \
+            --form-string "xmlId=$ID" \
+            --form "file=@$ZIP" \
+            https://plugins.jetbrains.com/api/updates/upload

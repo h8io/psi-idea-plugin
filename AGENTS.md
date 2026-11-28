@@ -28,7 +28,9 @@ patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./g
 is no version in `gradle.properties`, and CI checks out the full history so that the tags are there. Pushing a tag
 `vX.Y.Z` that points at the head of `main` releases: `release.yaml` checks both, builds, and creates the GitHub release
 with the plugin's zip, signed. The signing key comes from the secrets `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`
-and `JETBRAINS_PRIVATE_KEY_PASSWORD`; without them `signPlugin` is skipped, CI says so and a release fails.
+and `JETBRAINS_PRIVATE_KEY_PASSWORD`; without them `signPlugin` is skipped, CI says so and a release fails. A job of its own then uploads the
+same zip to JetBrains Marketplace with `JETBRAINS_PUBLISH_TOKEN`; it can be rerun alone. Marketplace takes a plugin's
+first version only by hand, so on the first tag that job fails.
 
 ### Checking a change
 
