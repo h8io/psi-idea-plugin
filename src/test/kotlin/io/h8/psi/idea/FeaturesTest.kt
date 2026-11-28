@@ -178,6 +178,18 @@ class FeaturesTest : BasePlatformTestCase() {
         }
     }
 
+    // KEYWORD is a directive's colour, CONSTANT the key's in italics
+    fun testNullHasAColourOfItsOwn() {
+        for (name in listOf("Default", "Darcula")) {
+            val scheme = EditorColorsManager.getInstance().getScheme(name)!!
+            val colour = scheme.getAttributes(PsiCfgColors.NULL)?.foregroundColor
+            assertNotNull(name, colour)
+            for (other in listOf(PsiCfgColors.KEY, PsiCfgColors.DIRECTIVE, PsiCfgColors.SUBSTITUTION, PsiCfgColors.SCALAR)) {
+                assertFalse("$name: ${other.externalName}", colour == scheme.getAttributes(other)?.foregroundColor)
+            }
+        }
+    }
+
     private fun painted(text: String): List<Pair<TextAttributesKey?, String>> {
         myFixture.configureByText("t.psi", text)
         return myFixture.doHighlighting()

@@ -10,7 +10,8 @@ object PsiCfgColors {
     @JvmField val KEY = createTextAttributesKey("PSI_KEY", D.INSTANCE_FIELD)
     @JvmField val SCALAR = createTextAttributesKey("PSI_SCALAR", D.IDENTIFIER)
     @JvmField val STRING = createTextAttributesKey("PSI_STRING", D.STRING)
-    @JvmField val NULL = createTextAttributesKey("PSI_NULL", D.KEYWORD)
+    /** A literal, as a number is, which Psi does not colour: CONSTANT is the key's colour in italics, KEYWORD a directive's. */
+    @JvmField val NULL = createTextAttributesKey("PSI_NULL", D.NUMBER)
     @JvmField val TAG = createTextAttributesKey("PSI_TAG", D.METADATA)
     // The keys below fall back to colours the bundled schemes give a foreground (the classic Default aside, for the
     // formatter): TEMPLATE_LANGUAGE_COLOR and PREDEFINED_SYMBOL, the obvious ones, are a faint background and an italic
