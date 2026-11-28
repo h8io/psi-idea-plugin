@@ -20,29 +20,38 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
     override fun getColorDescriptors(): Array<ColorDescriptor> = ColorDescriptor.EMPTY_ARRAY
 
     override fun getAdditionalHighlightingTagToDescriptorMap(): Map<String, TextAttributesKey> =
-        mapOf("subst" to PsiCfgColors.SUBSTITUTION, "esc" to PsiCfgColors.ESCAPE, "marker" to PsiCfgColors.MARKER)
+        mapOf(
+            "subst" to PsiCfgColors.SUBSTITUTION,
+            "path" to PsiCfgColors.SUBSTITUTION_PATH,
+            "dot" to PsiCfgColors.DOT,
+            "fmt" to PsiCfgColors.FORMATTER,
+            "str" to PsiCfgColors.STRING,
+            "esc" to PsiCfgColors.ESCAPE,
+            "marker" to PsiCfgColors.MARKER,
+        )
 
     override fun getDemoText(): String = """
         /** The server, as the application reads it */
         server:
           host: example.com
           port: 8080
-          url: jdbc:<subst>${'$'}{host}</subst>/db
+          url: jdbc:<subst>${'$'}{</subst><path>host</path><subst>}</subst>/db
           tls { enabled: true, protocols: [TLSv1.2, TLSv1.3] }
 
         // dotted keys, tags, null and replacing
         pool.size: @int 10
         pool.timeout := null
-        greeting: "Hello,<esc>\t</esc>world <subst>${'$'}{server.host}</subst>"
+        greeting: "Hello,<esc>\t</esc>world <subst>${'$'}{</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>"
+        hosts: "<subst>${'$'}{</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>)}</subst>"
         pattern: '^\d+"${'$'}'
         banner: ""${'"'}<marker>< +</marker>
-          Welcome to <subst>${'$'}{server.host}</subst>.
+          Welcome to <subst>${'$'}{</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>.
           ""${'"'}
 
         /* comments /* nest */ */
         #include(file: "local", optional: true)*
         defaults:
-          - ${'$'}base*
+          - ${'$'}<path>base</path>*
           - name: first
             weight: 1
     """.trimIndent()
@@ -54,11 +63,14 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
             AttributesDescriptor("Values//String", PsiCfgColors.STRING),
             AttributesDescriptor("Values//null", PsiCfgColors.NULL),
             AttributesDescriptor("Values//Escape", PsiCfgColors.ESCAPE),
-            AttributesDescriptor("Values//Substitution", PsiCfgColors.SUBSTITUTION),
             AttributesDescriptor("Values//Block marker", PsiCfgColors.MARKER),
+            AttributesDescriptor("Substitution//Delimiters (\$ \${ ? ; })", PsiCfgColors.SUBSTITUTION),
+            AttributesDescriptor("Substitution//Path", PsiCfgColors.SUBSTITUTION_PATH),
+            AttributesDescriptor("Substitution//Formatter", PsiCfgColors.FORMATTER),
             AttributesDescriptor("Tag", PsiCfgColors.TAG),
             AttributesDescriptor("Directive", PsiCfgColors.DIRECTIVE),
-            AttributesDescriptor("Punctuation//Operator (: := * -)", PsiCfgColors.OPERATOR),
+            AttributesDescriptor("Spread (*)", PsiCfgColors.SPREAD),
+            AttributesDescriptor("Punctuation//Operator (: := -)", PsiCfgColors.OPERATOR),
             AttributesDescriptor("Punctuation//Dot", PsiCfgColors.DOT),
             AttributesDescriptor("Punctuation//Comma", PsiCfgColors.COMMA),
             AttributesDescriptor("Punctuation//Braces", PsiCfgColors.BRACES),

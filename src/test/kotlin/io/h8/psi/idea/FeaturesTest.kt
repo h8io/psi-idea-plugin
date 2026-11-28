@@ -1,11 +1,14 @@
 package io.h8.psi.idea
 
 import com.intellij.lang.annotation.HighlightSeverity
+import com.intellij.openapi.editor.colors.EditorColorsManager
+import com.intellij.openapi.editor.colors.TextAttributesKey
 import com.intellij.psi.PsiPolyVariantReference
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import io.h8.psi.idea.check.PsiCfgExternalAnnotator
 import io.h8.psi.idea.editor.PsiCfgFoldingBuilder
 import io.h8.psi.idea.highlight.PsiCfgColors
+import io.h8.psi.idea.highlight.PsiCfgSyntaxHighlighter
 import io.h8.psi.idea.psi.PsiCfgFile
 import io.h8.psi.idea.psi.PsiCfgKey
 import io.h8.psi.idea.structure.PsiCfgStructureElement
@@ -117,13 +120,82 @@ class FeaturesTest : BasePlatformTestCase() {
 
     fun testPaintsWhatTokensHold() {
         val text = "a: \"x\\t${dollar}{b.c} y\"\nb: \"\"\"< +\n  z\n  \"\"\"\n"
-        myFixture.configureByText("t.psi", text)
-        val painted = myFixture.doHighlighting()
-            .filter { it.forcedTextAttributesKey != null }
-            .map { it.forcedTextAttributesKey to text.substring(it.startOffset, it.endOffset) }
-        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION to "${dollar}{b.c}" in painted)
+        val painted = painted(text)
+        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION to "${dollar}{" in painted)
+        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION_PATH to "b" in painted)
+        assertTrue(painted.toString(), PsiCfgColors.DOT to "." in painted)
+        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION_PATH to "c" in painted)
+        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION to "}" in painted)
         assertTrue(painted.toString(), PsiCfgColors.ESCAPE to "\\t" in painted)
         assertTrue(painted.toString(), PsiCfgColors.MARKER to "< +" in painted)
+    }
+
+    fun testPaintsTheFormatterAndItsStrings() {
+        val text = "a: ${dollar}{?h[0]; join(\", \")}\nb: \"x${dollar}{h; join(\"|\")}\"\n"
+        val painted = painted(text)
+        assertEquals(
+            listOf(
+                PsiCfgColors.SUBSTITUTION to "${dollar}{?",
+                PsiCfgColors.SUBSTITUTION_PATH to "h",
+                PsiCfgColors.SUBSTITUTION_PATH to "[0]",
+                PsiCfgColors.SUBSTITUTION to "; ",
+                PsiCfgColors.FORMATTER to "join",
+                PsiCfgColors.SUBSTITUTION to "(",
+                PsiCfgColors.STRING to "\", \"",
+                PsiCfgColors.SUBSTITUTION to ")}",
+            ),
+            painted.take(8),
+        )
+        assertTrue(painted.toString(), PsiCfgColors.FORMATTER to "join" in painted.drop(8))
+        assertTrue(painted.toString(), PsiCfgColors.STRING to "\"|\"" in painted.drop(8))
+    }
+
+    fun testSpreadsAndDirectivesHaveTheirColours() {
+        val text = "a:\n  ${dollar}defaults*\n  #include(file: \"x\")*\n"
+        assertTrue(painted(text).toString(), PsiCfgColors.SUBSTITUTION_PATH to "defaults" in painted(text))
+        val highlighter = PsiCfgSyntaxHighlighter()
+        val lexer = highlighter.highlightingLexer
+        lexer.start(text)
+        val tokens = mutableListOf<Pair<String, List<TextAttributesKey>>>()
+        while (lexer.tokenType != null) {
+            tokens += lexer.tokenText to highlighter.getTokenHighlights(lexer.tokenType!!).toList()
+            lexer.advance()
+        }
+        assertTrue(tokens.toString(), "#include" to listOf(PsiCfgColors.DIRECTIVE) in tokens)
+        assertEquals(tokens.toString(), 2, tokens.count { it == "*" to listOf(PsiCfgColors.SPREAD) })
+    }
+
+    // TEMPLATE_LANGUAGE_COLOR and PREDEFINED_SYMBOL, which they fell back to, left the text plain in these schemes.
+    // The classic Default gives no function a colour, the formatter's either; IntelliJ Light, built on it, does, but
+    // the test framework loads Default and Darcula only.
+    fun testSubstitutionsDirectivesAndSpreadsHaveAForeground() {
+        val keys = listOf(PsiCfgColors.SUBSTITUTION, PsiCfgColors.SUBSTITUTION_PATH, PsiCfgColors.DIRECTIVE, PsiCfgColors.SPREAD)
+        val schemes = mapOf("Default" to keys, "Darcula" to keys + PsiCfgColors.FORMATTER)
+        for ((name, expected) in schemes) {
+            val scheme = EditorColorsManager.getInstance().getScheme(name)
+            assertNotNull(name, scheme)
+            for (key in expected) assertNotNull("$name: ${key.externalName}", scheme!!.getAttributes(key)?.foregroundColor)
+        }
+    }
+
+    // KEYWORD is a directive's colour, CONSTANT the key's in italics
+    fun testNullHasAColourOfItsOwn() {
+        for (name in listOf("Default", "Darcula")) {
+            val scheme = EditorColorsManager.getInstance().getScheme(name)!!
+            val colour = scheme.getAttributes(PsiCfgColors.NULL)?.foregroundColor
+            assertNotNull(name, colour)
+            for (other in listOf(PsiCfgColors.KEY, PsiCfgColors.DIRECTIVE, PsiCfgColors.SUBSTITUTION, PsiCfgColors.SCALAR)) {
+                assertFalse("$name: ${other.externalName}", colour == scheme.getAttributes(other)?.foregroundColor)
+            }
+        }
+    }
+
+    private fun painted(text: String): List<Pair<TextAttributesKey?, String>> {
+        myFixture.configureByText("t.psi", text)
+        return myFixture.doHighlighting()
+            .filter { it.forcedTextAttributesKey != null }
+            .sortedBy { it.startOffset }
+            .map { it.forcedTextAttributesKey to text.substring(it.startOffset, it.endOffset) }
     }
 
     fun testCommenterAndBraces() {
