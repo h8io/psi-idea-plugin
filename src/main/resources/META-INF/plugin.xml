@@ -1,10 +1,11 @@
 <idea-plugin>
     <id>io.h8.psi</id>
-    <name>Ψ (Psi) Configuration</name>
+    <name>Psi Configuration</name>
     <vendor url="https://github.com/h8io">H8IO</vendor>
 
     <description><![CDATA[
-    Support for Ψ (Psi), the configuration format of <a href="https://cfg.h8.io/psi/">cfg</a>:
+    Support for <a href="https://cfg.h8.io/psi/">Psi</a>, the configuration format of
+    <a href="https://github.com/h8io/cfg">cfg</a>, written Ψ:
     files <code>.psi</code>, <code>.ψ</code> and <code>.Ψ</code>.
     <ul>
       <li>Syntax highlighting, configurable colours, substitutions and escapes inside values</li>
