@@ -38,16 +38,6 @@ Plugin from Disk…*. It needs IntelliJ IDEA 2026.3 (build 263) or later, which 
 
 Needs JDK 25; Gradle comes with the wrapper, and the IntelliJ Platform is downloaded on the first build.
 
-`Psi.check` is not released yet ([h8io/cfg#226](https://github.com/h8io/cfg/pull/226)). Until it is, publish cfg
-from that branch to the local Maven repository and set `cfgVersion` in `gradle.properties` to the version it
-printed:
-
-```bash
-(cd ../cfg && sbt --server "cfg/publishM2; psi/publishM2")
-```
-
-CI resolves from Maven Central only, so it fails until cfg is released with `check`.
-
 ## License
 
 [Apache License 2.0](LICENSE), as cfg's.

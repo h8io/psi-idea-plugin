@@ -23,8 +23,6 @@ java {
 
 repositories {
     mavenCentral()
-    // a cfg-psi published with `sbt publishM2` before it is released
-    mavenLocal()
     intellijPlatform {
         defaultRepositories()
     }
