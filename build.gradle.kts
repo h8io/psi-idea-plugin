@@ -1,3 +1,4 @@
+import java.util.Base64
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
@@ -49,4 +50,22 @@ intellijPlatform {
             untilBuild = provider { null }
         }
     }
+
+    // From the repository's secrets; without them signPlugin is skipped, as in a pull request from a fork. A secret may
+    // be PEM or PEM in Base64, wrapped or not: verifyPluginSignature reads PEM only and signPlugin no wrapped Base64,
+    // so both are decoded here.
+    signing {
+        // a lambda, not a function of the script: the configuration cache cannot store a reference to the script
+        val pem = { secret: String ->
+            if (secret.trimStart().startsWith("-----BEGIN")) secret else String(Base64.getMimeDecoder().decode(secret.trim()))
+        }
+        certificateChain = providers.environmentVariable("JETBRAINS_CERTIFICATE_CHAIN").map(pem)
+        privateKey = providers.environmentVariable("JETBRAINS_PRIVATE_KEY").map(pem)
+        password = providers.environmentVariable("JETBRAINS_PRIVATE_KEY_PASSWORD")
+    }
+}
+
+// verifyPluginSignature reads the archive signPlugin writes, but the platform plugin declares no dependency on it
+tasks.verifyPluginSignature {
+    dependsOn(tasks.signPlugin)
 }
