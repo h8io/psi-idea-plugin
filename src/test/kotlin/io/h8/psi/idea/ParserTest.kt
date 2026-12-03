@@ -4,6 +4,7 @@ import com.intellij.psi.PsiErrorElement
 import com.intellij.psi.impl.DebugUtil
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import io.h8.psi.idea.psi.PsiCfgDirective
 import io.h8.psi.idea.psi.PsiCfgElement
 import io.h8.psi.idea.psi.PsiCfgField
 import io.h8.psi.idea.psi.PsiCfgFile
@@ -123,6 +124,32 @@ class ParserTest : BasePlatformTestCase() {
                 scalar e
             """.trimIndent(),
             outline(file),
+        )
+    }
+
+    fun testArgumentsAreValues() {
+        val file = parse("a: #env(name: x, default { min: 1 }, [1, \$b], #e(y), opts: { k: \"{\$.v}\" })")
+        assertEquals(
+            """
+            field a
+              scalar x
+              {map}
+                field min
+                  scalar 1
+              [seq]
+                scalar 1
+              scalar y
+              {map}
+                field k
+                  scalar "{${'$'}.v}"
+            """.trimIndent(),
+            outline(file),
+        )
+        val directive = PsiTreeUtil.findChildOfType(file, PsiCfgDirective::class.java)!!
+        assertEquals(listOf("name", "default", null, null, "opts"), directive.arguments.map { it.key?.name })
+        assertEquals(
+            listOf("PsiCfgScalar", "PsiCfgMap", "PsiCfgSequence", "PsiCfgDirective(e)", "PsiCfgMap"),
+            directive.arguments.map { it.value.toString() },
         )
     }
 

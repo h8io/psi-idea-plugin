@@ -106,8 +106,6 @@ class PsiCfgLexer : LexerBase() {
 
     private fun textBlock(p: Int, quote: Char): Int = Scan.textBlock(buffer, p, end, quote)
 
-    private fun substitution(p: Int): Int = Scan.substitution(buffer, p, end)
-
     private fun blockComment(p: Int) {
         val doc = at(p + 2, '*') && !at(p + 3, '/')
         var depth = 1
@@ -135,7 +133,10 @@ class PsiCfgLexer : LexerBase() {
     private fun name(p: Int): Int =
         if (p < end && (isKeyStart(buffer[p]) || buffer[p] == '`')) keyEnd(p) else p
 
-    /** Whether a key path starting at `p` is followed by what makes it one: `:` or `:=` and whitespace, or `{`. */
+    /**
+     * Whether a key path starting at `p` is followed by what makes it one: `:` or `:=` and whitespace, or `{` where a
+     * key may stand. After a `:` on its line a word is a value, and a `{` in it ordinary: `a: f{1` is the scalar `f{1`.
+     */
     private fun isKeyPath(p: Int): Boolean {
         var q = p
         while (true) {
@@ -148,7 +149,7 @@ class PsiCfgLexer : LexerBase() {
         while (q < end && (buffer[q] == ' ' || buffer[q] == '\t')) q++
         if (q >= end) return false
         return when (buffer[q]) {
-            '{' -> true
+            '{' -> !afterColon(p)
             ':' -> {
                 val next = if (at(q + 1, '=')) q + 2 else q + 1
                 next >= end || isWhitespace(buffer[next])
@@ -157,7 +158,21 @@ class PsiCfgLexer : LexerBase() {
         }
     }
 
-    /** An unquoted scalar: to whitespace, `,`, `}`, `]`, or a `)` it did not open. */
+    /**
+     * Whether `:` or `:=` and then spaces or tabs stand right before `p`: a value's position, which the text before it
+     * tells without a state, so that lexing can still restart at any token.
+     */
+    private fun afterColon(p: Int): Boolean {
+        var q = p - 1
+        while (q >= 0 && (buffer[q] == ' ' || buffer[q] == '\t')) q--
+        if (q == p - 1 || q < 0) return false
+        return buffer[q] == ':' || (buffer[q] == '=' && q > 0 && buffer[q - 1] == ':')
+    }
+
+    /**
+     * An unquoted scalar: to whitespace, `,`, `}`, `]`, or a `)` it did not open. A `$path` in it is read whole, a key
+     * in backticks included; one standing alone is a substitution.
+     */
     private fun scalar(p: Int) {
         var q = p
         var parens = 0
@@ -172,7 +187,10 @@ class PsiCfgLexer : LexerBase() {
                     parens++
                     q++
                 }
-                '$' -> q = if (at(q + 1, '{')) substitution(q + 2) else q + 1
+                // `${`, and `{$` or `{#` past the start: braces outside quotes open nothing, and cfg-psi reads them
+                // as text up to the `}` closing them on their line
+                '$' -> q = if (at(q + 1, '{')) pastBraces(q) else maxOf(Interpolation.wholeSubstitution(buffer, q, end), q + 1)
+                '{' -> q = if (q > p && (at(q + 1, '$') || at(q + 1, '#'))) pastBraces(q) else q + 1
                 else -> if (isWhitespace(buffer[q])) break@loop else q++
             }
         }
@@ -185,6 +203,12 @@ class PsiCfgLexer : LexerBase() {
             q - p == 4 && buffer.subSequence(p, q).toString() == "null" -> token(T.NULL, q)
             else -> token(T.SCALAR, q)
         }
+    }
+
+    /** After `${`, `{$` or `{#` at `p` in an unquoted scalar: past the `}` closing it on its line, or past the two. */
+    private fun pastBraces(p: Int): Int {
+        val close = Scan.closing(buffer, p + 2, end)
+        return if (close >= 0) close + 1 else p + 2
     }
 
     companion object {

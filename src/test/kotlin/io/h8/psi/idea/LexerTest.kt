@@ -36,6 +36,19 @@ class LexerTest : TestCase() {
         assertEquals(listOf("SCALAR(a:b)"), tokens("a:b"))
     }
 
+    /** After a `:` a word followed by `{` is a value, the `{` ordinary in it; where a key may stand it opens a block. */
+    fun testBraceAfterAWordInAValue() {
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(f{1)"), tokens("a: f{1"))
+        assertEquals(listOf("KEY(a)", "REPLACE(:=)", "SCALAR(f{1)"), tokens("a :=\tf{1"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(x{#env(name: \"HOME\")}.d)"), tokens("a: x{#env(name: \"HOME\")}.d"))
+        assertEquals(
+            listOf("KEY(a)", "LBRACE({)", "KEY(b)", "LBRACE({)", "KEY(c)", "COLON(:)", "SCALAR(1)", "RBRACE(})", "RBRACE(})"),
+            tokens("a { b { c: 1 } }"),
+        )
+        assertEquals(listOf("KEY(a)", "COLON(:)", "LBRACE({)", "KEY(b)", "LBRACE({)", "RBRACE(})", "RBRACE(})"), tokens("a: { b {} }"))
+        assertEquals(listOf("DASH(-)", "KEY(k)", "LBRACE({)", "RBRACE(})"), tokens("- k {}"))
+    }
+
     fun testBlockForm() {
         assertEquals(
             listOf("KEY(tls)", "LBRACE({)", "KEY(on)", "COLON(:)", "SCALAR(true)", "RBRACE(})"),
@@ -44,19 +57,61 @@ class LexerTest : TestCase() {
     }
 
     fun testSubstitutions() {
-        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\${b.c[0]})"), tokens("a: \${b.c[0]}"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$b.c[0])"), tokens("a: \$b.c[0]"))
         assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$b)", "STAR(*)"), tokens("a: \$b*"))
         assertEquals(listOf("KEY(u)", "COLON(:)", "SCALAR(jdbc:\$host/db)"), tokens("u: jdbc:\$host/db"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$?`odd key`)"), tokens("a: \$?`odd key`"))
+    }
+
+    fun testRelativePaths() {
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$.x)"), tokens("a: \$.x"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$..[0].y)"), tokens("a: \$..[0].y"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SUBSTITUTION(\$?.x)", "STAR(*)"), tokens("a: \$?.x*"))
+        // dots with nothing after them are no path
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(\$.)"), tokens("a: \$."))
+    }
+
+    /** Outside quotes `${`, `{$` and `{#` open nothing: cfg-psi reports them and reads them as text to their `}`. */
+    fun testBracesOutsideQuotesAreText() {
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(\${h; join(\", \")})"), tokens("a: \${h; join(\", \")}"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(/x{#env(name: \"HOME\")}.d)"), tokens("a: /x{#env(name: \"HOME\")}.d"))
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SCALAR(5{\$h})"), tokens("a: 5{\$h}"))
+        // at the start of a value a `{` opens a block
         assertEquals(
-            listOf("KEY(x)", "COLON(:)", "SUBSTITUTION(\${h; join(\", \")})"),
-            tokens("x: \${h; join(\", \")}"),
+            listOf("KEY(a)", "COLON(:)", "LBRACE({)", "SUBSTITUTION(\$b)", "STAR(*)", "RBRACE(})"),
+            tokens("a: {\$b*}"),
+        )
+    }
+
+    fun testCallsInQuotes() {
+        // a quote or a brace in a call's arguments closes nothing
+        val call = "\"<{#prop(name: \"p\", default: \"}\\\"\")}> {\$h; join(\"}\")}\""
+        assertEquals(listOf("KEY(a)", "COLON(:)", "STRING($call)"), tokens("a: $call"))
+        val nested = "\"{#d(x: { y: [1, \"{#e(z)}\"] })}\""
+        assertEquals(listOf("KEY(a)", "COLON(:)", "STRING($nested)"), tokens("a: $nested"))
+        // an escaped `\{` opens nothing, and `${` in quotes is text
+        assertEquals(listOf("KEY(a)", "COLON(:)", "STRING(\"\\{#x \${y}\")"), tokens("a: \"\\{#x \${y}\""))
+        // a call left open is a `{` and text
+        assertEquals(listOf("KEY(a)", "COLON(:)", "STRING(\"{#d(\")", "SCALAR(x)"), tokens("a: \"{#d(\" x"))
+        val block = "\"\"\"\n  {#d(x: \"}\\\"\")} z\n  \"\"\""
+        assertEquals(listOf("KEY(a)", "COLON(:)", "TEXT_BLOCK($block)"), tokens("a: $block"))
+    }
+
+    fun testArgumentsAreValues() {
+        assertEquals(
+            listOf(
+                "DIRECTIVE(#env)", "LPAREN(()", "KEY(name)", "COLON(:)", "SCALAR(x)", "COMMA(,)",
+                "KEY(default)", "LBRACE({)", "KEY(min)", "COLON(:)", "SCALAR(1)", "RBRACE(})", "COMMA(,)",
+                "SUBSTITUTION(\$a.b)", "RPAREN())",
+            ),
+            tokens("#env(name: x, default { min: 1 }, \$a.b)"),
         )
     }
 
     fun testStrings() {
         assertEquals(
-            listOf("KEY(a)", "COLON(:)", "STRING(\"x \\\" \${y}\")", "KEY(b)", "COLON(:)", "RAW_STRING('it\\'s')"),
-            tokens("a: \"x \\\" \${y}\"\nb: 'it\\'s'"),
+            listOf("KEY(a)", "COLON(:)", "STRING(\"x \\\" {\$y}\")", "KEY(b)", "COLON(:)", "RAW_STRING('it\\'s')"),
+            tokens("a: \"x \\\" {\$y}\"\nb: 'it\\'s'"),
         )
     }
 

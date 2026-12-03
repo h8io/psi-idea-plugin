@@ -60,14 +60,16 @@ Two parsers, on purpose.
   and the only state is being inside a dotted key, so the IDE can restart lexing at any token in state 0
   (`LexerTest` checks it on the corpus). Keep it that way: a state that tracks brackets or modes breaks incremental
   highlighting. `Scan` holds the scanning the lexer and `Interpolation` share; `Interpolation` finds substitutions,
-  their path steps and escapes inside a token's text.
+  their path steps, calls in quotes and escapes inside a token's text; a call's arguments are lexed again by
+  `PsiCfgLexer`, as outside quotes.
 - **`parser`** — `PsiCfgParser` on `PsiBuilder`, indentation read as format.md §4 says: significant at the top level
   and in `{…}`, not in `[…]` or a directive's `(…)`; a `key:` ending its line opens a block of the lines deeper than
   the key; a `}` closes every block opened inside its own. Every loop advances or ends, so no input hangs it.
 - **`psi`** — the tree's classes. `PsiCfgValue` is sealed: a map, a sequence, a scalar, a substitution, a directive,
   an injection.
 - **`reference`** — `PathResolver` looks a path up in the file as merging would: every field defining a key, dotted
-  keys and repeated blocks alike. References are soft; what another source defines is no error.
+  keys and repeated blocks alike; a relative path (`$.x`) from its container, found as a path from the root so that
+  the same holds there. References are soft; what another source defines is no error.
 - **`highlight`**, **`editor`**, **`structure`**, **`check`**, **`completion`** — one IntelliJ extension each, all
   registered in `src/main/resources/META-INF/plugin.xml`.
 
@@ -78,8 +80,8 @@ When cfg changes the syntax:
 1. Bump `cfgVersion`: the errors follow by themselves.
 2. Update the lexer and parser only where the tree or the colours would be wrong; they need not reject what is
    invalid.
-3. Refresh `src/test/resources/corpus/` from cfg's `impl/psi/src/test/resources/examples/` and
-   `impl/psi/src/test/resources/*.psi` (its `README.md` says how the files are named), and add a test for the new
+3. Refresh `src/test/resources/corpus/` from cfg's `impl/psi/jvm/src/test/resources/examples/` and
+   `impl/psi/jvm/src/test/resources/*.psi` (its `README.md` says how the files are named), and add a test for the new
    construct.
 4. Update the directive names in `completion/` if the built-in set changed.
 

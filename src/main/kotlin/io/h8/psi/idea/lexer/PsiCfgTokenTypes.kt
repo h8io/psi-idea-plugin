@@ -42,16 +42,16 @@ object PsiCfgTokenTypes {
     /** `#name`, the name included; its arguments follow as tokens of their own. */
     @JvmField val DIRECTIVE = PsiCfgTokenType("DIRECTIVE")
 
-    /** An unquoted scalar, which may hold substitutions: `jdbc:${host}/db`. */
+    /** An unquoted scalar, which may hold substitutions: `jdbc:$host/db`. */
     @JvmField val SCALAR = PsiCfgTokenType("SCALAR")
 
     /** `null` in value position, the one reserved word. */
     @JvmField val NULL = PsiCfgTokenType("NULL")
 
-    /** A substitution standing alone as a value: `${a.b}`, `$a.b`, `${?a; join(",")}`. */
+    /** A substitution standing alone as a value: `$a.b`, `$?a`, `$.x`. */
     @JvmField val SUBSTITUTION = PsiCfgTokenType("SUBSTITUTION")
 
-    /** `"…"`, one line, with escapes and substitutions. */
+    /** `"…"`, one line, with escapes, substitutions `{$…}` and calls `{#…}`. */
     @JvmField val STRING = PsiCfgTokenType("STRING")
 
     /** `'…'`, one line, raw. */

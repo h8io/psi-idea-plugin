@@ -18,6 +18,9 @@ class PsiCfgSyntaxHighlighter : SyntaxHighlighterBase() {
         pack(ATTRIBUTES[tokenType])
 
     companion object {
+        /** The colour of a token of type `type`, if it has one. */
+        fun colour(type: IElementType): TextAttributesKey? = ATTRIBUTES[type]
+
         private val ATTRIBUTES: Map<IElementType, TextAttributesKey> = mapOf(
             T.KEY to PsiCfgColors.KEY,
             T.QUOTED_KEY to PsiCfgColors.KEY,

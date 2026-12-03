@@ -32,21 +32,45 @@ class FeaturesTest : BasePlatformTestCase() {
     }
 
     fun testSubstitutionResolvesToTheKeysThatDefineIt() {
-        assertEquals(listOf("port@2"), resolvesAt("server {\n  host: h\n  port: 1\n}\nurl: ${dollar}{server.p<caret>ort}"))
-        assertEquals(listOf("server@0"), resolvesAt("server.port: 1\nurl: \"x ${dollar}{ser<caret>ver.port}\""))
+        assertEquals(listOf("port@2"), resolvesAt("server {\n  host: h\n  port: 1\n}\nurl: ${dollar}server.p<caret>ort"))
+        assertEquals(listOf("server@0"), resolvesAt("server.port: 1\nurl: \"x {${dollar}ser<caret>ver.port}\""))
         // every field that defines a key, as merging joins them
         assertEquals(
             listOf("port@0", "port@1"),
             resolvesAt("a.port: 1\na { port: 2 }\nb: ${dollar}a.po<caret>rt"),
         )
-        assertEquals(listOf("y@3"), resolvesAt("s:\n  - x: 1\n  - z: 2\n    y: 3\nr: ${dollar}{s[-1].<caret>y}"))
-        assertEquals(emptyList<String>(), resolvesAt("a: 1\nb: ${dollar}{nowh<caret>ere}"))
+        assertEquals(listOf("y@3"), resolvesAt("s:\n  - x: 1\n  - z: 2\n    y: 3\nr: \"{${dollar}s[-1].<caret>y}\""))
+        assertEquals(emptyList<String>(), resolvesAt("a: 1\nb: ${dollar}nowh<caret>ere"))
+        // braces outside quotes open nothing
+        myFixture.configureByText("t.psi", "a: 1\nb: ${dollar}{<caret>a}")
+        assertNull(myFixture.file.findReferenceAt(myFixture.caretOffset))
+    }
+
+    fun testRelativePathStartsWhereTheValueStands() {
+        assertEquals(listOf("y@3"), resolvesAt("a:\n  x: 9\n  b:\n    y: 1\n    z: ${dollar}.<caret>y\n"))
+        // each further dot a level up, past the dotted key's own
+        assertEquals(listOf("x@1"), resolvesAt("a:\n  x: 9\n  b:\n    y: 1\n    w: ${dollar}..<caret>x\n"))
+        // a dotted key is nested blocks: `a.b.c` stands in `a.b`
+        assertEquals(listOf("x@2"), resolvesAt("a.x: 1\na.b.c: \"{${dollar}.<caret>x}\"\na.b.x: 2\n"))
+        // a sequence is the container of its elements, and a block in it of its fields
+        assertEquals(listOf("host@1"), resolvesAt("s:\n  host: h\n  hosts: [{ first: ${dollar}...<caret>host }]\n"))
+        // a call's arguments stand where the call does
+        assertEquals(
+            listOf("prefix@3"),
+            resolvesAt("db {\n  name: n\n  user: #env(\"{${dollar}.pre<caret>fix}_USER\", default: ${dollar}.name)\n  prefix: P\n}"),
+        )
+        assertEquals(listOf("name@1"), resolvesAt("db {\n  name: n\n  user: #env(x, default: ${dollar}.na<caret>me)\n}"))
+        // up past the root finds nothing
+        assertEquals(emptyList<String>(), resolvesAt("a: ${dollar}..<caret>a"))
     }
 
     fun testCompletesKeysInSubstitutions() {
-        myFixture.configureByText("t.psi", "server {\n  host: h\n  port: 1\n}\nurl: ${dollar}{server.<caret>}")
+        myFixture.configureByText("t.psi", "server {\n  host: h\n  port: 1\n}\nurl: ${dollar}server.<caret>")
         myFixture.completeBasic()
         assertSameElements(myFixture.lookupElementStrings!!, "host", "port")
+        myFixture.configureByText("t.psi", "server {\n  host: h\n  url: \"{${dollar}.<caret>}\"\n}")
+        myFixture.completeBasic()
+        assertSameElements(myFixture.lookupElementStrings!!, "host", "url")
     }
 
     fun testCompletesDirectiveNames() {
@@ -61,6 +85,15 @@ class FeaturesTest : BasePlatformTestCase() {
         assertEquals(6, problems[0].offset)
         assertEquals(HighlightSeverity.ERROR, problems[0].severity)
         assertTrue(problems[0].message, problems[0].message.isNotEmpty())
+    }
+
+    /** cfg-psi's own example: braces around a substitution or a call outside quotes, each reported where it stands. */
+    fun testCheckReportsBracesOutsideQuotes() {
+        val text = LexerTest.corpus().single { it.name == "brace-errors__source.psi" }.readText()
+        val problems = PsiCfgExternalAnnotator.check("source.psi", text)
+        val lines = problems.map { p -> text.substring(0, p.offset).count { it == '\n' } + 1 }
+        assertEquals(listOf(4, 5, 8, 9), lines)
+        assertTrue(problems[0].message, problems[0].message.contains("'${dollar}{' outside quotes"))
     }
 
     fun testCheckCountsColumnsInCodePoints() {
@@ -119,9 +152,9 @@ class FeaturesTest : BasePlatformTestCase() {
     }
 
     fun testPaintsWhatTokensHold() {
-        val text = "a: \"x\\t${dollar}{b.c} y\"\nb: \"\"\"< +\n  z\n  \"\"\"\n"
+        val text = "a: \"x\\t{${dollar}b.c} y\"\nb: \"\"\"< +\n  z\n  \"\"\"\n"
         val painted = painted(text)
-        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION to "${dollar}{" in painted)
+        assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION to "{${dollar}" in painted)
         assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION_PATH to "b" in painted)
         assertTrue(painted.toString(), PsiCfgColors.DOT to "." in painted)
         assertTrue(painted.toString(), PsiCfgColors.SUBSTITUTION_PATH to "c" in painted)
@@ -131,11 +164,11 @@ class FeaturesTest : BasePlatformTestCase() {
     }
 
     fun testPaintsTheFormatterAndItsStrings() {
-        val text = "a: ${dollar}{?h[0]; join(\", \")}\nb: \"x${dollar}{h; join(\"|\")}\"\n"
+        val text = "a: \"{${dollar}?h[0]; join(\", \")}\"\nb: \"x{${dollar}h; join(\"|\")}\"\n"
         val painted = painted(text)
         assertEquals(
             listOf(
-                PsiCfgColors.SUBSTITUTION to "${dollar}{?",
+                PsiCfgColors.SUBSTITUTION to "{${dollar}?",
                 PsiCfgColors.SUBSTITUTION_PATH to "h",
                 PsiCfgColors.SUBSTITUTION_PATH to "[0]",
                 PsiCfgColors.SUBSTITUTION to "; ",
@@ -148,6 +181,26 @@ class FeaturesTest : BasePlatformTestCase() {
         )
         assertTrue(painted.toString(), PsiCfgColors.FORMATTER to "join" in painted.drop(8))
         assertTrue(painted.toString(), PsiCfgColors.STRING to "\"|\"" in painted.drop(8))
+    }
+
+    fun testPaintsACallInQuotes() {
+        val text = "a: \"x{#env(name: \"H}\\\"\", default: ${dollar}.d}); join(\",\")}y \\{#no}\"\n"
+        val painted = painted(text)
+        for (part in listOf(
+            PsiCfgColors.SUBSTITUTION to "{",
+            PsiCfgColors.DIRECTIVE to "#env",
+            PsiCfgColors.PARENTHESES to "(",
+            PsiCfgColors.KEY to "name",
+            PsiCfgColors.STRING to "\"H}",
+            PsiCfgColors.ESCAPE to "\\\"",
+            PsiCfgColors.COMMA to ",",
+            PsiCfgColors.SUBSTITUTION to "${dollar}.",
+            PsiCfgColors.SUBSTITUTION_PATH to "d",
+            PsiCfgColors.FORMATTER to "join",
+            PsiCfgColors.STRING to "\",\"",
+            PsiCfgColors.ESCAPE to "\\{",
+        )) assertTrue(painted.toString() + " lacks " + part, part in painted)
+        assertFalse(painted.toString(), PsiCfgColors.DIRECTIVE to "#no" in painted)
     }
 
     fun testSpreadsAndDirectivesHaveTheirColours() {
