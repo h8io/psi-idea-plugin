@@ -42,6 +42,6 @@ object PsiCfgElementTypes {
     /** A directive's `( … )`. */
     @JvmField val ARGUMENTS = PsiCfgElementType("ARGUMENTS")
 
-    /** One argument: `name: literal` or a literal alone. */
+    /** One argument: `name: value`, `name { … }` or a value alone. */
     @JvmField val ARGUMENT = PsiCfgElementType("ARGUMENT")
 }

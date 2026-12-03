@@ -274,37 +274,38 @@ private class Parsing(private val b: PsiBuilder) {
         return directive
     }
 
+    /**
+     * A directive's arguments: each `name: value`, `name { … }` or a value alone, a value being anything a field can
+     * hold; indentation means nothing here, but inside a `{` an argument opens it does as anywhere.
+     */
     private fun arguments() {
         val arguments = b.mark()
         b.advanceLexer()
         while (!b.eof() && token != T.RPAREN && token != T.RBRACE && token != T.RBRACKET) {
             val before = b.currentOffset
             when (token) {
-                T.COMMA -> b.advanceLexer()
+                T.COMMA, T.DASH -> b.advanceLexer()
                 T.KEY, T.QUOTED_KEY -> {
                     val argument = b.mark()
                     key()
-                    if (token == T.COLON) {
-                        b.advanceLexer()
-                        if (!atLineStart() && isLiteral()) b.advanceLexer()
+                    when (token) {
+                        T.COLON, T.REPLACE -> {
+                            b.advanceLexer()
+                            value()
+                        }
+                        T.LBRACE -> map()
+                        else -> {}
                     }
                     argument.done(E.ARGUMENT)
                 }
-                else -> if (isLiteral()) leafArgument() else b.advanceLexer()
+                else -> {
+                    val argument = b.mark()
+                    if (value()) argument.done(E.ARGUMENT) else argument.drop()
+                }
             }
             if (b.currentOffset == before && !b.eof()) b.advanceLexer()
         }
         if (token == T.RPAREN) b.advanceLexer()
         arguments.done(E.ARGUMENTS)
-    }
-
-    private fun isLiteral(): Boolean =
-        token == T.SCALAR || token == T.NULL || token == T.STRING || token == T.RAW_STRING ||
-            token == T.SUBSTITUTION || token == T.TEXT_BLOCK || token == T.RAW_TEXT_BLOCK
-
-    private fun leafArgument() {
-        val argument = b.mark()
-        b.advanceLexer()
-        argument.done(E.ARGUMENT)
     }
 }

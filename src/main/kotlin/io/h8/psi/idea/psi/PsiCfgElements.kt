@@ -114,7 +114,7 @@ class PsiCfgScalar(node: ASTNode) : ASTWrapperPsiElement(node), PsiCfgValue {
     override fun toString(): String = "PsiCfgScalar"
 }
 
-/** A substitution standing as a whole value: `${a.b}`, `$a.b`. */
+/** A substitution standing as a whole value: `$a.b`, `$?a`, `$.x`. */
 class PsiCfgSubstitution(node: ASTNode) : ASTWrapperPsiElement(node), PsiCfgValue {
     val tag: String? get() = tagBefore(this)
 
@@ -143,11 +143,11 @@ class PsiCfgDirective(node: ASTNode) : ASTWrapperPsiElement(node), PsiCfgValue {
     override fun toString(): String = "PsiCfgDirective(" + name + ")"
 }
 
-/** One argument of a directive: `name: literal` or a literal alone. */
+/** One argument of a directive: `name: value`, `name { … }` or a value alone, any value a field can have. */
 class PsiCfgArgument(node: ASTNode) : ASTWrapperPsiElement(node) {
     val key: PsiCfgKey? get() = findChildByClass(PsiCfgKey::class.java)
 
-    val literal: PsiElement? get() = lastChild?.takeIf { it !is PsiCfgKey && it.node.elementType != PsiCfgTokenTypes.COLON }
+    val value: PsiCfgValue? get() = findChildByClass(PsiCfgValue::class.java)
 
     override fun toString(): String = "PsiCfgArgument"
 }

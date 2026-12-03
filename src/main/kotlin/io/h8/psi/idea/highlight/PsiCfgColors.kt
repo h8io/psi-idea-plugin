@@ -17,7 +17,10 @@ object PsiCfgColors {
     // formatter): TEMPLATE_LANGUAGE_COLOR and PREDEFINED_SYMBOL, the obvious ones, are a faint background and an italic
     // there, the text left plain.
     @JvmField val DIRECTIVE = createTextAttributesKey("PSI_DIRECTIVE", D.KEYWORD)
-    /** What a substitution is written with, `$`, `${`, `?`, `;`, `}`; its path and formatter have their own. */
+    /**
+     * What a substitution is written with, `$`, `{$`, `?`, `;`, `}`, and the braces of a call in quotes; its path, its
+     * formatter and the call's directive and arguments have their own.
+     */
     @JvmField val SUBSTITUTION = createTextAttributesKey("PSI_SUBSTITUTION", D.KEYWORD)
     /** A key of a substitution's path, a key as much as the one it refers to. */
     @JvmField val SUBSTITUTION_PATH = createTextAttributesKey("PSI_SUBSTITUTION_PATH", KEY)

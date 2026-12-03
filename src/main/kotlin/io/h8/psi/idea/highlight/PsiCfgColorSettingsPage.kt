@@ -28,6 +28,10 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
             "str" to PsiCfgColors.STRING,
             "esc" to PsiCfgColors.ESCAPE,
             "marker" to PsiCfgColors.MARKER,
+            "dir" to PsiCfgColors.DIRECTIVE,
+            "key" to PsiCfgColors.KEY,
+            "op" to PsiCfgColors.OPERATOR,
+            "paren" to PsiCfgColors.PARENTHESES,
         )
 
     override fun getDemoText(): String = """
@@ -35,17 +39,18 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
         server:
           host: example.com
           port: 8080
-          url: jdbc:<subst>${'$'}{</subst><path>host</path><subst>}</subst>/db
+          url: jdbc:<subst>${'$'}.</subst><path>host</path>/db
           tls { enabled: true, protocols: [TLSv1.2, TLSv1.3] }
 
         // dotted keys, tags, null and replacing
         pool.size: @int 10
         pool.timeout := null
-        greeting: "Hello,<esc>\t</esc>world <subst>${'$'}{</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>"
-        hosts: "<subst>${'$'}{</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>)}</subst>"
+        greeting: "Hello,<esc>\t</esc>world <subst>{${'$'}</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>"
+        hosts: "<subst>{${'$'}</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>)}</subst>"
+        logs: "<subst>{</subst><dir>#env</dir><paren>(</paren><key>name</key><op>:</op> <str>"LOGS"</str><paren>)</paren><subst>}</subst>/app.log"
         pattern: '^\d+"${'$'}'
         banner: ""${'"'}<marker>< +</marker>
-          Welcome to <subst>${'$'}{</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>.
+          Welcome to <subst>{${'$'}</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>.
           ""${'"'}
 
         /* comments /* nest */ */
@@ -64,7 +69,7 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
             AttributesDescriptor("Values//null", PsiCfgColors.NULL),
             AttributesDescriptor("Values//Escape", PsiCfgColors.ESCAPE),
             AttributesDescriptor("Values//Block marker", PsiCfgColors.MARKER),
-            AttributesDescriptor("Substitution//Delimiters (\$ \${ ? ; })", PsiCfgColors.SUBSTITUTION),
+            AttributesDescriptor("Substitution//Delimiters (\$ {\$ ? ; } and a call's { })", PsiCfgColors.SUBSTITUTION),
             AttributesDescriptor("Substitution//Path", PsiCfgColors.SUBSTITUTION_PATH),
             AttributesDescriptor("Substitution//Formatter", PsiCfgColors.FORMATTER),
             AttributesDescriptor("Tag", PsiCfgColors.TAG),

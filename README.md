@@ -8,21 +8,23 @@ An IntelliJ IDEA plugin for [Psi](https://cfg.h8.io/psi/), the configuration for
 ## Features
 
 - Syntax highlighting, with its own page under *Settings → Editor → Color Scheme → Ψ (Psi)*; substitutions,
-  escapes and a block's markers are painted inside values.
+  calls in quotes (`{#env(…)}`), escapes and a block's markers are painted inside values.
 - Syntax errors as cfg-psi itself reports them, with its messages and hints.
 - Structure view, and folding of maps, sequences, blocks opened by indentation, block strings and comments.
-- Go to the keys a substitution refers to, `${server.port}` or `$server.port`, and completion of keys in a
-  substitution and of directive names after `#`.
+- Go to the keys a substitution refers to, `$server.port` or `"{$server.port}"`, relative ones (`$.port`, `$..host`)
+  included, and completion of keys in a substitution and of directive names after `#`.
 - `//` and nested `/* */` comments, brace and quote matching.
 
 ## What it does not see
 
-- Errors only directives and substitutions find: an unknown directive, a missing `#include`, a `${…}` that finds
-  nothing. The editor checks the syntax alone (`Psi.check`), reading no file and running nothing.
+- Errors only directives and substitutions find: an unknown directive, a missing `#include`, a substitution that
+  finds nothing, an error a late call's handler reports. The editor checks the syntax alone (`Psi.check`), reading
+  no file and running nothing.
 - A marker or a formatter plain `Psi` does not know is a warning, not an error: it may be one the application
   registers on its own loader.
 - A substitution is looked up in the file it is written in. What another source, an include, `#prop` or `#env` would
-  bring is not found, and a path that finds nothing is not marked.
+  bring is not found, and a path that finds nothing is not marked. A relative path in a file that is included counts
+  from where it is included, which the file does not know: the editor counts it from the file's own root.
 
 ## Installing
 
