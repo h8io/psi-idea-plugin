@@ -1,6 +1,7 @@
 # Ψ (Psi) for IntelliJ IDEA
 
 [![build](https://github.com/h8io/psi-idea-plugin/actions/workflows/build.yaml/badge.svg)](https://github.com/h8io/psi-idea-plugin/actions/workflows/build.yaml)
+[![JetBrains Marketplace](https://img.shields.io/jetbrains/plugin/v/36555?label=JetBrains%20Marketplace)](https://plugins.jetbrains.com/plugin/36555-psi-configuration)
 
 An IntelliJ IDEA plugin for [Psi](https://cfg.h8.io/psi/), the configuration format of
 [cfg](https://github.com/h8io/cfg): files `.psi`, `.ψ` and `.Ψ`.
@@ -28,8 +29,10 @@ An IntelliJ IDEA plugin for [Psi](https://cfg.h8.io/psi/), the configuration for
 
 ## Installing
 
-Build it (below) and install `build/distributions/psi-idea-plugin-*.zip` with *Settings → Plugins → ⚙ → Install
-Plugin from Disk…*. It needs IntelliJ IDEA 2026.3 (build 263) or later, which runs on Java 25.
+From [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36555-psi-configuration): *Settings → Plugins →
+Marketplace*, search for *Psi Configuration*. Or build it (below) and install
+`build/distributions/psi-idea-plugin-*.zip` with *Settings → Plugins → ⚙ → Install Plugin from Disk…*. It needs
+IntelliJ IDEA 2026.3 (build 263) or later, which runs on Java 25.
 
 ## Building
 
