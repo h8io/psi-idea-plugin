@@ -16,7 +16,8 @@ import io.h8.psi.idea.lexer.PsiCfgTokenTypes as T
 
 /**
  * What a token holds inside it: the parts of its substitutions and of its calls, the escapes in quotes, a block's
- * markers. A call's arguments are tokens of their own, coloured as outside quotes, and what they hold in turn.
+ * markers and formatter. A call's arguments are tokens of their own, coloured as outside quotes, and what they hold in
+ * turn.
  */
 class PsiCfgAnnotator : Annotator {
     override fun annotate(element: PsiElement, holder: AnnotationHolder) {
@@ -37,8 +38,13 @@ class PsiCfgAnnotator : Annotator {
          */
         fun parts(text: CharSequence, type: IElementType, base: TextAttributesKey?): List<Part> {
             val own = mutableListOf<Part>()
-            val markers = if (type == T.TEXT_BLOCK || type == T.RAW_TEXT_BLOCK) Interpolation.markers(text) else null
-            markers?.let { own += it to PsiCfgColors.MARKER }
+            if (type == T.TEXT_BLOCK || type == T.RAW_TEXT_BLOCK) {
+                val opening = Interpolation.opening(text)
+                opening.markers?.let { own += it to PsiCfgColors.MARKER }
+                opening.formatter?.let { range ->
+                    own += filled(formatter(text, opening.links, range.endOffset), range, PsiCfgColors.MARKER)
+                }
+            }
             for (s in Interpolation.find(text, type, nested = false)) own += parts(text, s)
             for (call in Interpolation.calls(text, type)) own += parts(text, call)
             for (escape in Interpolation.escapes(text, type)) {
@@ -74,7 +80,7 @@ class PsiCfgAnnotator : Annotator {
                 }
                 own += step.range to PsiCfgColors.SUBSTITUTION_PATH
             }
-            s.formatter?.let { own += formatter(text, it, s.range.endOffset) }
+            own += formatter(text, s.formatter, s.range.endOffset)
             return filled(own, s.range, PsiCfgColors.SUBSTITUTION)
         }
 
@@ -87,15 +93,22 @@ class PsiCfgAnnotator : Annotator {
                     if (key != null) own += parts(token, type, key).map { it.first.shiftRight(at) to it.second }
                 }
             }
-            call.formatter?.let { own += formatter(text, it, call.range.endOffset) }
+            own += formatter(text, call.formatter, call.range.endOffset)
             return filled(own, call.range, PsiCfgColors.SUBSTITUTION)
         }
 
-        /** A formatter's name, and the strings among its arguments up to `end`. */
-        private fun formatter(text: CharSequence, name: TextRange, end: Int): List<Part> {
-            val own = mutableListOf<Part>(name to PsiCfgColors.FORMATTER)
-            var q = name.endOffset
+        /** The names of a formatter's links, and the strings among their arguments up to `end`. */
+        private fun formatter(text: CharSequence, links: List<TextRange>, end: Int): List<Part> {
+            val own = mutableListOf<Part>()
+            var next = 0
+            var q = links.firstOrNull()?.startOffset ?: end
             while (q < end) {
+                if (next < links.size && q == links[next].startOffset) {
+                    own += links[next] to PsiCfgColors.FORMATTER
+                    q = links[next].endOffset
+                    next++
+                    continue
+                }
                 val e = when (text[q]) {
                     '"' -> Scan.string(text, q + 1, end)
                     '\'' -> Scan.rawString(text, q + 1, end)

@@ -13,15 +13,14 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiWhiteSpace
 import h8io.cfg.impl.psi.Psi
 import h8io.cfg.impl.psi.PsiError
-import h8io.cfg.impl.psi.UnknownFormatter
-import h8io.cfg.impl.psi.UnknownMarker
+import h8io.cfg.impl.psi.UnknownTransformer
 import io.h8.psi.idea.psi.PsiCfgFile
 
 /**
  * The errors cfg-psi finds in the syntax of the source, with its messages and hints, by `Psi.check`: nothing read, no
  * directive run, no substitution resolved, so an unknown directive, a missing include or a substitution that finds
- * nothing is not among them. A marker or a formatter that `Psi` does not know may be one of the application's own, and
- * is a warning.
+ * nothing is not among them. A transformer that `Psi` does not know may be one of the application's own, and is a
+ * warning; the markers of a block are a closed set, and one that is none of them is an error.
  */
 class PsiCfgExternalAnnotator : ExternalAnnotator<PsiCfgExternalAnnotator.Input, List<PsiCfgExternalAnnotator.Problem>>(), DumbAware {
     data class Input(val name: String, val text: String)
@@ -66,7 +65,7 @@ class PsiCfgExternalAnnotator : ExternalAnnotator<PsiCfgExternalAnnotator.Input,
                 val location = error.location()
                 val hint = error.hint()
                 val severity =
-                    if (error is UnknownMarker || error is UnknownFormatter) HighlightSeverity.WARNING
+                    if (error is UnknownTransformer) HighlightSeverity.WARNING
                     else HighlightSeverity.ERROR
                 Problem(offset(text, lines, location.line(), location.column()), severity, error.message(),
                     if (hint.isDefined) hint.get() else null)

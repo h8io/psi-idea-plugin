@@ -91,6 +91,6 @@ When cfg changes the syntax:
   Program Structure Interface, and `PsiFile` or `PsiParser` of the Psi language would read as either.
 - cfg-psi is a Scala 2.13 library: the Scala library is bundled in the plugin (a plugin's class loader sees no other
   plugin's). Scala collections and `Option`s are converted at the call (`scala.jdk.javaapi.CollectionConverters`).
-- Errors are read by their type (`UnknownMarker`, …) and shown by their `message` and `hint`; never parse a message.
+- Errors are read by their type (`UnknownTransformer`, …) and shown by their `message` and `hint`; never parse a message.
 - Tests are JUnit 3 style on the platform's test framework (`BasePlatformTestCase`); test what a feature gives, not
   how the IDE paints it.
