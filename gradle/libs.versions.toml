@@ -4,7 +4,7 @@
 [versions]
 # cfg-psi, whose parser reports the errors
 cfg-psi = "0.9.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 intellij-platform = "2.20.1"
 axion-release = "1.21.5"
 junit = "4.13.2"
