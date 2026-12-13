@@ -77,7 +77,7 @@ jobs:
           gh release create "$TAG" release/"$ZIP" --title "$TAG" --generate-notes --latest
 
       # The publish job uploads these very bytes, so that a rerun of it alone needs no build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: plugin
           path: release/*.zip
