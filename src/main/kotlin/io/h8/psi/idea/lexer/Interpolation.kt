@@ -10,21 +10,28 @@ data class PathStep(val range: TextRange, val key: String?, val index: Int?)
 /**
  * A substitution found in a text: its whole range, whether it is optional (`$?…`), how many dots start its path (0 for
  * one from the root, 1 for `$.x`, which starts at the container the value stands in), the steps of its path, and the
- * range of the formatter's name after the `;`, if any.
+ * ranges of the names of its formatter's links after the `;`, `t1 ~> t2(…)`, none if it has no formatter.
  */
 data class Substitution(
     val range: TextRange,
     val optional: Boolean,
     val up: Int,
     val path: List<PathStep>,
-    val formatter: TextRange?,
+    val formatter: List<TextRange>,
 )
 
 /**
- * A call in quotes, `{#name(…)}` or `{#name(…); f(…)}`: its whole range, the directive's `#name`, its arguments with
- * their parentheses if written, and the range of the formatter's name, if any.
+ * A call in quotes, `{#name(…)}` or `{#name(…); t1 ~> t2(…)}`: its whole range, the directive's `#name`, its arguments
+ * with their parentheses if written, and the ranges of the names of its formatter's links.
  */
-data class Call(val range: TextRange, val directive: TextRange, val arguments: TextRange?, val formatter: TextRange?)
+data class Call(val range: TextRange, val directive: TextRange, val arguments: TextRange?, val formatter: List<TextRange>)
+
+/**
+ * The opening line of a block, after its delimiter: the range of its markers, `null` if none, and of its formatter from
+ * the `;` to the end of the line, with the names of its links: `< +` and `; trim ~> upper` in a block opened `< +; trim
+ * ~> upper`.
+ */
+data class Opening(val markers: TextRange?, val formatter: TextRange?, val links: List<TextRange>)
 
 /** Substitutions, calls and escapes inside the text of a token. */
 object Interpolation {
@@ -107,7 +114,7 @@ object Interpolation {
         val optional = Scan.at(text, p + 1, e, '?')
         val start = if (optional) p + 2 else p + 1
         val up = dots(text, start, e)
-        return Substitution(TextRange(p, e), optional, up, steps(text, start + up, e), null)
+        return Substitution(TextRange(p, e), optional, up, steps(text, start + up, e), emptyList())
     }
 
     private fun dots(text: CharSequence, p: Int, q: Int): Int {
@@ -133,47 +140,75 @@ object Interpolation {
         var arguments: TextRange? = null
         var q = nameEnd
         if (Scan.at(text, q, close, '(')) {
-            // the `)` closing them: a call's own scanning, with the parenthesis as its opening bracket
-            var depth = 0
-            var k = q
-            while (k < close - 1) {
-                when (text[k]) {
-                    '"' -> k = Scan.string(text, k + 1, close - 1)
-                    '\'' -> k = Scan.rawString(text, k + 1, close - 1)
-                    '`' -> k = Scan.keyEnd(text, k, close - 1)
-                    '(', '[', '{' -> {
-                        depth++
-                        k++
-                    }
-                    ')', ']', '}' -> {
-                        depth--
-                        k++
-                        if (depth == 0) break
-                    }
-                    else -> k++
-                }
-            }
+            val k = parenthesized(text, q, close - 1)
             arguments = TextRange(q, k)
             q = k
         }
         return Call(TextRange(p, close), TextRange(name, nameEnd), arguments, formatter(text, q, close))
     }
 
-    /** The name of a formatter after a `;` from `p` on, before `close`; `null` if none. */
-    private fun formatter(text: CharSequence, p: Int, close: Int): TextRange? {
+    /**
+     * Where the arguments opened by the `(` at `p` end, after their `)`, short of `end`: a call's own scanning, with the
+     * parenthesis as its opening bracket.
+     */
+    private fun parenthesized(text: CharSequence, p: Int, end: Int): Int {
+        var depth = 0
+        var k = p
+        while (k < end) {
+            when (text[k]) {
+                '"' -> k = Scan.string(text, k + 1, end)
+                '\'' -> k = Scan.rawString(text, k + 1, end)
+                '`' -> k = Scan.keyEnd(text, k, end)
+                '(', '[', '{' -> {
+                    depth++
+                    k++
+                }
+                ')', ']', '}' -> {
+                    depth--
+                    k++
+                    if (depth == 0) break
+                }
+                else -> k++
+            }
+        }
+        return k
+    }
+
+    /** The names of the links of a formatter after a `;` from `p` on, before the `}` that `close` follows; none if none. */
+    private fun formatter(text: CharSequence, p: Int, close: Int): List<TextRange> {
         var q = p
         while (q < close && text[q] != ';' && text[q] != '}') q++
-        if (q >= close || text[q] != ';') return null
-        var f = q + 1
-        while (f < close && (text[f] == ' ' || text[f] == '\t')) f++
-        return if (f < close && (Scan.isKeyStart(text[f]) || text[f] == '`')) TextRange(f, Scan.keyEnd(text, f, close)) else null
+        return if (q >= close || text[q] != ';') emptyList() else links(text, q + 1, close - 1)
+    }
+
+    /**
+     * The names of the links of a chain written from `p` on, short of `end`: `t1 ~> t2(…)`, whitespace optional around a
+     * `~>`; it stops where no link follows.
+     */
+    private fun links(text: CharSequence, p: Int, end: Int): List<TextRange> {
+        val names = mutableListOf<TextRange>()
+        var q = spaces(text, p, end)
+        while (q < end && (Scan.isKeyStart(text[q]) || text[q] == '`')) {
+            val e = Scan.keyEnd(text, q, end)
+            names += TextRange(q, e)
+            q = spaces(text, e, end)
+            if (Scan.at(text, q, end, '(')) q = spaces(text, parenthesized(text, q, end), end)
+            if (q + 1 < end && text[q] == '~' && text[q + 1] == '>') q = spaces(text, q + 2, end) else break
+        }
+        return names
+    }
+
+    private fun spaces(text: CharSequence, p: Int, end: Int): Int {
+        var q = p
+        while (q < end && (text[q] == ' ' || text[q] == '\t')) q++
+        return q
     }
 
     private fun Substitution.shift(by: Int): Substitution =
         copy(
             range = range.shiftRight(by),
             path = path.map { it.copy(range = it.range.shiftRight(by)) },
-            formatter = formatter?.shiftRight(by),
+            formatter = formatter.map { it.shiftRight(by) },
         )
 
     /** The steps of a path written from `p` to `q`, as [Scan.path] scanned it. */
@@ -265,10 +300,17 @@ object Interpolation {
         return ranges
     }
 
-    /** The range of a block's markers, between its opening delimiter and the end of its line; `null` if none. */
-    fun markers(text: CharSequence): TextRange? {
-        if (text.length < 3) return null
+    /**
+     * The opening line of a block, `text`, after its delimiter: its markers up to a `;`, and from the `;` to the end of
+     * the line its formatter. Markers hold no `;`, so the first one on the line starts the formatter.
+     */
+    fun opening(text: CharSequence): Opening {
+        if (text.length < 3) return Opening(null, null, emptyList())
         val e = Scan.lineEnd(text, 3, text.length)
-        return if (e > 3) TextRange(3, e) else null
+        var semicolon = 3
+        while (semicolon < e && text[semicolon] != ';') semicolon++
+        val markers = if (semicolon > 3) TextRange(3, semicolon) else null
+        return if (semicolon < e) Opening(markers, TextRange(semicolon, e), links(text, semicolon + 1, e))
+        else Opening(markers, null, emptyList())
     }
 }

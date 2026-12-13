@@ -46,10 +46,10 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
         pool.size: @int 10
         pool.timeout := null
         greeting: "Hello,<esc>\t</esc>world <subst>{${'$'}</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>"
-        hosts: "<subst>{${'$'}</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>)}</subst>"
+        hosts: "<subst>{${'$'}</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>) ~> </subst><fmt>upper</fmt><subst>}</subst>"
         logs: "<subst>{</subst><dir>#env</dir><paren>(</paren><key>name</key><op>:</op> <str>"LOGS"</str><paren>)</paren><subst>}</subst>/app.log"
         pattern: '^\d+"${'$'}'
-        banner: ""${'"'}<marker>< +</marker>
+        banner: ""${'"'}<marker>< +; </marker><fmt>trim</fmt>
           Welcome to <subst>{${'$'}</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>.
           ""${'"'}
 

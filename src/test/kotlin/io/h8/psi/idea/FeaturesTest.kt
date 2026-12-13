@@ -103,13 +103,18 @@ class FeaturesTest : BasePlatformTestCase() {
         assertEquals(text.indexOf('x'), problems[0].offset)
     }
 
-    fun testCustomMarkersAreWarnings() {
-        val problems = PsiCfgExternalAnnotator.check("t.psi", "b: \"\"\"bang\n  x\n  \"\"\"\n")
-        assertEquals(listOf(HighlightSeverity.WARNING), problems.map { it.severity })
+    fun testUnknownTransformersAreWarningsAndUnknownMarkersErrors() {
+        val transformer = PsiCfgExternalAnnotator.check("t.psi", "b: \"\"\"; bang\n  x\n  \"\"\"\nc: \"{${dollar}b; bang}\"\n")
+        assertEquals(listOf(HighlightSeverity.WARNING, HighlightSeverity.WARNING), transformer.map { it.severity })
+        for (opening in listOf("|", "bang", "++", "02")) {
+            val problems = PsiCfgExternalAnnotator.check("t.psi", "b: \"\"\"$opening\n  x\n  \"\"\"\n")
+            assertEquals(opening, listOf(HighlightSeverity.ERROR), problems.map { it.severity })
+        }
+        assertEquals(emptyList<Any>(), PsiCfgExternalAnnotator.check("t.psi", "b: \"\"\"2+; join(\",\")\n  x\n  \"\"\"\n"))
     }
 
     fun testEditorShowsTheErrors() {
-        myFixture.configureByText("t.psi", "a: 1\nb:c\nc: \"\"\"bang\n  x\n  \"\"\"\n")
+        myFixture.configureByText("t.psi", "a: 1\nb:c\nc: \"\"\"; bang\n  x\n  \"\"\"\n")
         val highlights = myFixture.doHighlighting()
         assertTrue(highlights.any { it.severity == HighlightSeverity.ERROR && it.startOffset == 6 })
         assertTrue(highlights.any { it.severity == HighlightSeverity.WARNING })
@@ -181,6 +186,43 @@ class FeaturesTest : BasePlatformTestCase() {
         )
         assertTrue(painted.toString(), PsiCfgColors.FORMATTER to "join" in painted.drop(8))
         assertTrue(painted.toString(), PsiCfgColors.STRING to "\"|\"" in painted.drop(8))
+    }
+
+    fun testPaintsEveryLinkOfAChain() {
+        val text = "a: \"{${dollar}h; join(\",\")~>upper}\"\nb: \"{#env(X); trim ~> pad(\" \")}\"\n"
+        val painted = painted(text)
+        for (part in listOf(
+            PsiCfgColors.FORMATTER to "join",
+            PsiCfgColors.STRING to "\",\"",
+            PsiCfgColors.FORMATTER to "upper",
+            PsiCfgColors.FORMATTER to "trim",
+            PsiCfgColors.FORMATTER to "pad",
+            PsiCfgColors.STRING to "\" \"",
+        )) assertTrue(painted.toString() + " lacks " + part, part in painted)
+    }
+
+    fun testPaintsTheMarkersAndTheFormatterOfABlock() {
+        val text = "a: \"\"\"<+; trim ~> pad(\";\")\n  x\n  \"\"\"\nb: \'\'\'2\n  y\n  \'\'\'\nc: \"\"\"; upper\n  z {${dollar}a}\n  \"\"\"\n"
+        assertEquals(
+            listOf(
+                PsiCfgColors.MARKER to "<+",
+                PsiCfgColors.MARKER to "; ",
+                PsiCfgColors.FORMATTER to "trim",
+                PsiCfgColors.MARKER to " ~> ",
+                PsiCfgColors.FORMATTER to "pad",
+                PsiCfgColors.MARKER to "(",
+                PsiCfgColors.STRING to "\";\"",
+                PsiCfgColors.MARKER to ")",
+                PsiCfgColors.MARKER to "2",
+                PsiCfgColors.MARKER to "; ",
+                PsiCfgColors.FORMATTER to "upper",
+                PsiCfgColors.SUBSTITUTION to "{${dollar}",
+                PsiCfgColors.SUBSTITUTION_PATH to "a",
+                PsiCfgColors.SUBSTITUTION to "}",
+            ),
+            // the transformers are unknown to plain Psi, and warned of
+            painted(text).filter { it.first?.externalName?.startsWith("PSI_") == true },
+        )
     }
 
     fun testPaintsACallInQuotes() {
