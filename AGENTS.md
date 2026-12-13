@@ -24,6 +24,11 @@ JDK 25: IntelliJ 2026.3 runs on JBR 25 and the platform's Gradle plugin compiles
 (`gradle.properties`) is the oldest build claimed; lowering it to builds that run on an older Java means compiling
 for that Java and checking on those IDEs (`verifyPlugin`), not editing the number alone.
 
+The versions of the libraries and Gradle plugins are in `gradle/libs.versions.toml`, where Renovate (`renovate.json`)
+keeps them up to date with a pull request each, as it does the Gradle wrapper and the workflows' actions. The
+platform's version is not in the catalog but `platformVersion` in `gradle.properties`, out of Renovate's sight on
+purpose: it moves with `pluginSinceBuild` and the JDK, by hand.
+
 The version comes from git tags (axion-release): `X.Y.Z` on a commit tagged `vX.Y.Z` with a clean tree, the next
 patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./gradlew currentVersion` prints it. There
 is no version in `gradle.properties`, and CI checks out the full history so that the tags are there. Pushing a tag
@@ -77,7 +82,7 @@ Two parsers, on purpose.
 
 When cfg changes the syntax:
 
-1. Bump `cfgVersion`: the errors follow by themselves.
+1. Bump `cfg-psi` in `gradle/libs.versions.toml` (Renovate opens that pull request): the errors follow by themselves.
 2. Update the lexer and parser only where the tree or the colours would be wrong; they need not reject what is
    invalid.
 3. Refresh `src/test/resources/corpus/` from cfg's `impl/psi/jvm/src/test/resources/examples/` and

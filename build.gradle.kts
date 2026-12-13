@@ -3,9 +3,9 @@ import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("java")
-    id("org.jetbrains.kotlin.jvm") version "2.4.21"
-    id("org.jetbrains.intellij.platform") version "2.20.1"
-    id("pl.allegro.tech.build.axion-release") version "1.21.5"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.intellij.platform)
+    alias(libs.plugins.axion.release)
 }
 
 group = providers.gradleProperty("pluginGroup").get()
@@ -31,10 +31,10 @@ repositories {
 
 dependencies {
     // the Scala library comes along and is bundled: a plugin's class loader sees no other plugin's
-    implementation("io.h8:cfg-psi_2.13:${providers.gradleProperty("cfgVersion").get()}")
+    implementation(libs.cfg.psi)
 
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.opentest4j:opentest4j:1.3.0")
+    testImplementation(libs.junit)
+    testImplementation(libs.opentest4j)
 
     intellijPlatform {
         intellijIdea(providers.gradleProperty("platformVersion"))
