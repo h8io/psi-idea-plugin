@@ -30,10 +30,11 @@ workflows' actions. The platform's version is not in the catalog but `platformVe
 Dependabot's sight on purpose: it moves with `pluginSinceBuild` and the JDK, by hand.
 
 The version comes from git tags (axion-release): `X.Y.Z` on a commit tagged `vX.Y.Z` with a clean tree, the next
-patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./gradlew currentVersion` prints it. There
-is no version in `gradle.properties`, and CI checks out the full history so that the tags are there. Pushing a tag
-`vX.Y.Z` that points at the head of `main` releases: `release.yaml` checks both, builds, and creates the GitHub release
-with the plugin's zip, signed. The signing key comes from the secrets `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`
+patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`, cut so that the whole is at most the 64
+characters a plugin's version may have. `./gradlew currentVersion` prints it uncut. There is no version in
+`gradle.properties`, and CI checks out the full history so that the tags are there. Pushing a tag `vX.Y.Z` that points
+at the head of `main` releases: `release.yaml` checks both, builds, and creates the GitHub release with the plugin's
+zip, signed. The signing key comes from the secrets `JETBRAINS_CERTIFICATE_CHAIN`, `JETBRAINS_PRIVATE_KEY`
 and `JETBRAINS_PRIVATE_KEY_PASSWORD`; without them `signPlugin` is skipped, CI says so and a release fails. A job of its own then uploads the
 same zip to JetBrains Marketplace with `JETBRAINS_PUBLISH_TOKEN`; it can be rerun alone. Marketplace takes a plugin's
 first version only by hand, so on the first tag that job fails.
