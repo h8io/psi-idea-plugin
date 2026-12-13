@@ -1,4 +1,4 @@
-# Versions of the libraries and Gradle plugins, kept up to date by Renovate. The IntelliJ Platform built against is
+# Versions of the libraries and Gradle plugins, kept up to date by Dependabot. The IntelliJ Platform built against is
 # not here: it is platformVersion in gradle.properties, moved by hand together with pluginSinceBuild.
 
 [versions]

@@ -1,0 +1,17 @@
+# The libraries and Gradle plugins of gradle/libs.versions.toml, the Gradle wrapper, and the workflows' actions.
+# The IntelliJ Platform's version, platformVersion in gradle.properties, is out of its sight on purpose: it moves
+# with pluginSinceBuild and the JDK, by hand.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: daily
+      time: "00:00"
+      timezone: Etc/UTC
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "00:00"
+      timezone: Etc/UTC
