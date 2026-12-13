@@ -13,11 +13,11 @@ jobs:
         with:
           # the version is read from the last tag, which a shallow clone does not have
           fetch-depth: 0
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
       - run: ./gradlew test buildPlugin verifyPluginProjectConfiguration verifyPluginStructure
       # Signing here too finds a broken secret or an expired certificate before a release does
       - name: Sign the plugin

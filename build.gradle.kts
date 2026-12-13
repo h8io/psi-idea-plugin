@@ -14,7 +14,14 @@ scmVersion {
     // a build from a tagged commit with uncommitted changes is not that release
     ignoreUncommittedChanges.set(false)
 }
-version = scmVersion.version
+// A plugin's version is at most 64 characters, and a branch's name in it can make it longer (Dependabot's do): the name
+// is cut, -SNAPSHOT kept
+version = scmVersion.version.let { full ->
+    val limit = 64
+    val suffix = if (full.endsWith("-SNAPSHOT")) "-SNAPSHOT" else ""
+    if (full.length <= limit) full
+    else full.removeSuffix(suffix).take(limit - suffix.length).trimEnd('-', '_', '.') + suffix
+}
 
 // IntelliJ 2026.3 runs on JBR 25, and the platform plugin compiles Kotlin for it
 java {
