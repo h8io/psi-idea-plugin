@@ -1,0 +1,21 @@
+# Versions of the libraries and Gradle plugins, kept up to date by Renovate. The IntelliJ Platform built against is
+# not here: it is platformVersion in gradle.properties, moved by hand together with pluginSinceBuild.
+
+[versions]
+# cfg-psi, whose parser reports the errors
+cfg-psi = "0.9.0"
+kotlin = "2.4.21"
+intellij-platform = "2.20.1"
+axion-release = "1.21.5"
+junit = "4.13.2"
+opentest4j = "1.3.0"
+
+[libraries]
+cfg-psi = { module = "io.h8:cfg-psi_2.13", version.ref = "cfg-psi" }
+junit = { module = "junit:junit", version.ref = "junit" }
+opentest4j = { module = "org.opentest4j:opentest4j", version.ref = "opentest4j" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+intellij-platform = { id = "org.jetbrains.intellij.platform", version.ref = "intellij-platform" }
+axion-release = { id = "pl.allegro.tech.build.axion-release", version.ref = "axion-release" }
