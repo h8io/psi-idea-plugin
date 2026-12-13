@@ -1,4 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"]
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "description": "Kotlin waits for approval in the Dependency Dashboard: the plugin uses the stdlib bundled in the IDE, and a newer compiler can call what that stdlib does not have",
+      "matchPackageNames": ["org.jetbrains.kotlin*"],
+      "dependencyDashboardApproval": true
+    }
+  ]
 }

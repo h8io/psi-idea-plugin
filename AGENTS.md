@@ -28,6 +28,9 @@ The versions of the libraries and Gradle plugins are in `gradle/libs.versions.to
 keeps them up to date with a pull request each, as it does the Gradle wrapper and the workflows' actions. The
 platform's version is not in the catalog but `platformVersion` in `gradle.properties`, out of Renovate's sight on
 purpose: it moves with `pluginSinceBuild` and the JDK, by hand.
+Kotlin's updates wait for approval in the Dependency Dashboard: the plugin compiles against the stdlib bundled in
+the IDE (`kotlin.stdlib.default.dependency = false`), and a compiler newer than it can call what it lacks, which the
+checks CI runs do not catch.
 
 The version comes from git tags (axion-release): `X.Y.Z` on a commit tagged `vX.Y.Z` with a clean tree, the next
 patch with `-SNAPSHOT` anywhere else, and the branch name in it off `main`. `./gradlew currentVersion` prints it. There
