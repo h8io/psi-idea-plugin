@@ -37,7 +37,7 @@ jobs:
           distribution: temurin
           java-version: 25
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
 
       # axion-release reads the version from the tag; a release named otherwise is not this tag's
       - name: Check version
