@@ -47,8 +47,11 @@ class PsiCfgCompletionContributor : CompletionContributor() {
     companion object {
         val DIRECTIVES = listOf(
             "include" to "(file: …) — another Psi source",
+            "text" to "(file: …) — a file's text as one string",
+            "base64" to "(file: …) — a file's bytes in Base64",
             "prop" to "(\"db.host\") — a system property, or those under it",
             "env" to "(HOME) — an environment variable",
+            "now" to "(UTC) — the moment of the load, in ISO 8601",
             "yaml" to "(file: …) — a YAML file, with cfg-psi-yaml",
             "hocon" to "(file: …) — a HOCON file, with cfg-psi-hocon",
         )
