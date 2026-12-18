@@ -3,7 +3,7 @@
 
 [versions]
 # cfg-psi, whose parser reports the errors
-cfg-psi = "0.10.0"
+cfg-psi = "0.10.1"
 kotlin = "2.5.0"
 intellij-platform = "2.20.1"
 axion-release = "1.21.5"

@@ -79,6 +79,15 @@ class FeaturesTest : BasePlatformTestCase() {
         myFixture.checkResult("a: #include<caret>")
     }
 
+    /** cfg-psi 0.10.1's built-ins: `#text`, `#base64` and `#now`. */
+    fun testCompletesTheNewerBuiltIns() {
+        for ((typed, name) in listOf("te" to "text", "ba" to "base64", "no" to "now")) {
+            myFixture.configureByText("t.psi", "a: #$typed<caret>")
+            myFixture.completeBasic()
+            myFixture.checkResult("a: #$name<caret>")
+        }
+    }
+
     fun testCheckPlacesTheLoadersErrors() {
         val problems = PsiCfgExternalAnnotator.check("t.psi", "a: 1\nb:c\n")
         assertEquals(1, problems.size)
