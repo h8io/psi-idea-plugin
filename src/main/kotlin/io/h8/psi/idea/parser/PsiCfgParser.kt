@@ -101,7 +101,7 @@ private class Parsing(private val b: PsiBuilder) {
                 fieldValue(keyColumn)
             }
             T.LBRACE -> map()
-            T.TAG -> fieldValue(keyColumn)
+            T.TAG, T.SECRET -> fieldValue(keyColumn)
             else -> {}
         }
         field.done(E.FIELD)
@@ -123,9 +123,12 @@ private class Parsing(private val b: PsiBuilder) {
         key.done(E.KEY)
     }
 
-    /** What follows a `:`: tags, then a value on the same line, or a block indented deeper than the key below it. */
+    /** A tag or the mark of a secret, written before a value or last on the line of a block's key or `- `. */
+    private fun marked(): Boolean = token == T.TAG || token == T.SECRET
+
+    /** What follows a `:`: a tag and a mark, then a value on the same line, or a block indented deeper than the key below it. */
     private fun fieldValue(keyColumn: Int) {
-        while (token == T.TAG && !atLineStart()) b.advanceLexer()
+        while (marked() && !atLineStart()) b.advanceLexer()
         if (b.eof()) return
         if (atLineStart()) {
             val column = column()
@@ -151,10 +154,14 @@ private class Parsing(private val b: PsiBuilder) {
         map.done(E.MAP)
     }
 
-    /** Whether the current token is a substitution or a directive followed by `*`. */
+    /** Whether the current token is a substitution or a directive followed by `*`, after a mark if any: `!$a*`. */
     private fun isInjection(): Boolean {
-        if (token != T.SUBSTITUTION && token != T.DIRECTIVE) return false
         val probe = b.mark()
+        while (marked()) b.advanceLexer()
+        if (token != T.SUBSTITUTION && token != T.DIRECTIVE) {
+            probe.rollbackTo()
+            return false
+        }
         b.advanceLexer()
         if (token == T.LPAREN) {
             var depth = 0
@@ -197,7 +204,7 @@ private class Parsing(private val b: PsiBuilder) {
         val element = b.mark()
         val dashColumn = column()
         b.advanceLexer()
-        while (token == T.TAG && !atLineStart()) b.advanceLexer()
+        while (marked() && !atLineStart()) b.advanceLexer()
         when {
             b.eof() -> {}
             atLineStart() -> {
@@ -211,9 +218,9 @@ private class Parsing(private val b: PsiBuilder) {
         element.done(E.ELEMENT)
     }
 
-    /** A value with its tags; false, nothing consumed but the tags, if none starts here. */
+    /** A value with its tag and mark; false, nothing consumed but those, if none starts here. */
     private fun value(): Boolean {
-        while (token == T.TAG) b.advanceLexer()
+        while (marked()) b.advanceLexer()
         when (token) {
             T.LBRACE -> map()
             T.LBRACKET -> sequence()

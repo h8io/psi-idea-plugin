@@ -12,7 +12,8 @@ import io.h8.psi.idea.lexer.PsiCfgTokenTypes as T
  * of a word is told by looking ahead instead, by the same rule: a key path is keys joined by dots, followed by a `:` or
  * `:=` with whitespace or the end of the line after it, or by a `{`. Anything else in that place is a value, so
  * `url: http://host:8080` stays one scalar. A multi-line string and a nested comment are one token each, so every
- * token can be lexed from its own start; the only state is being inside a dotted key, where `.` is a token.
+ * token can be lexed from its own start; the only state is being inside a dotted key, where `.` is a token. A `!`
+ * marking a secret is a token of its own; before a bare word it is text.
  */
 class PsiCfgLexer : LexerBase() {
     private var buffer: CharSequence = ""
@@ -77,6 +78,7 @@ class PsiCfgLexer : LexerBase() {
             c == ':' && at(p + 1, '=') -> token(T.REPLACE, p + 2)
             c == ':' -> token(T.COLON, p + 1)
             c == '-' && (p + 1 >= end || isWhitespace(buffer[p + 1])) -> token(T.DASH, p + 1)
+            c == '!' && marks(p + 1) -> token(T.SECRET, p + 1)
             c == '@' -> token(T.TAG, name(p + 1))
             c == '#' -> token(T.DIRECTIVE, name(p + 1))
             c == '"' && at(p + 1, '"') && at(p + 2, '"') -> token(T.TEXT_BLOCK, textBlock(p + 3, '"'))
@@ -132,6 +134,20 @@ class PsiCfgLexer : LexerBase() {
     /** The end of the name of a tag or a directive, whose sign stands before `p`. */
     private fun name(p: Int): Int =
         if (p < end && (isKeyStart(buffer[p]) || buffer[p] == '`')) keyEnd(p) else p
+
+    /**
+     * Whether a `!` before `p` marks what follows it secret, as cfg-psi tells: a value in quotes, a substitution, a call,
+     * a block or a sequence touching it, the end of its line, or a second `!` or a tag, which cfg-psi reports. Before
+     * anything else it is text, as in `!hunter2`.
+     */
+    private fun marks(p: Int): Boolean {
+        if (p >= end || buffer[p] == '\n' || (buffer[p] == '\r' && at(p + 1, '\n'))) return true
+        return when (buffer[p]) {
+            '"', '\'', '#', '{', '[', '!', '@' -> true
+            '$' -> at(p + 1, '{') || Interpolation.wholeSubstitution(buffer, p, end) >= 0
+            else -> false
+        }
+    }
 
     /**
      * Whether a key path starting at `p` is followed by what makes it one: `:` or `:=` and whitespace, or `{` where a

@@ -12,6 +12,8 @@ An IntelliJ IDEA plugin for [Psi](https://cfg.h8.io/psi/), the configuration for
   calls in quotes (`{#env(…)}`), escapes, every link of a formatter's chain, and a block's markers and formatter are
   painted inside values.
 - Syntax errors as cfg-psi itself reports them, with its messages and hints.
+- The mark of a secret, `!`, painted as a tag is, with a colour of its own, and shown in the structure view;
+  `!` before a bare word stays text, as cfg-psi reads it.
 - Structure view, and folding of maps, sequences, blocks opened by indentation, block strings and comments.
 - Go to the keys a substitution refers to, `$server.port` or `"{$server.port}"`, relative ones (`$.port`, `$..host`)
   included, and completion of keys in a substitution and of directive names after `#`.

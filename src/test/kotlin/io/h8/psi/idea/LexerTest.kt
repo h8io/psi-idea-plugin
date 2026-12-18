@@ -142,6 +142,35 @@ class LexerTest : TestCase() {
         )
     }
 
+    /** `!` marks what is not a bare word, after a tag if any; before a bare word, or followed by a space, it is text. */
+    fun testSecrets() {
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "STRING(\"x\")"), tokens("p: !\"x\""))
+        assertEquals(listOf("KEY(p)", "COLON(:)", "TAG(@pg)", "SECRET(!)", "RAW_STRING('x')"), tokens("p: @pg !'x'"))
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "SUBSTITUTION(\$a.b)"), tokens("p: !\$a.b"))
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "SUBSTITUTION(\$?.x)"), tokens("p: !\$?.x"))
+        assertEquals(
+            listOf("KEY(p)", "COLON(:)", "SECRET(!)", "DIRECTIVE(#env)", "LPAREN(()", "SCALAR(PW)", "RPAREN())"),
+            tokens("p: !#env(PW)"),
+        )
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "LBRACKET([)", "SCALAR(a)", "RBRACKET(])"), tokens("p: ![a]"))
+        assertEquals(
+            listOf("KEY(p)", "COLON(:)", "SECRET(!)", "LBRACE({)", "KEY(k)", "COLON(:)", "SCALAR(v)", "RBRACE(})"),
+            tokens("p: !{k: v}"),
+        )
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "KEY(k)", "COLON(:)", "SCALAR(v)"), tokens("p: !\n  k: v"))
+        assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "KEY(k)", "COLON(:)", "SCALAR(v)"), tokens("p: !\r\n  k: v"))
+        assertEquals(listOf("DASH(-)", "SECRET(!)"), tokens("- !"))
+        assertEquals(listOf("KEY(c)", "LBRACE({)", "SECRET(!)", "SUBSTITUTION(\$a)", "STAR(*)", "RBRACE(})"), tokens("c { !\$a* }"))
+        // a second mark and a mark before a tag are cfg-psi's errors, lexed as marks
+        assertEquals(listOf("KEY(a)", "COLON(:)", "SECRET(!)", "SECRET(!)", "STRING(\"x\")"), tokens("a: !!\"x\""))
+        assertEquals(listOf("KEY(b)", "COLON(:)", "SECRET(!)", "TAG(@t)", "STRING(\"x\")"), tokens("b: !@t \"x\""))
+        // text
+        assertEquals(listOf("KEY(n)", "COLON(:)", "SCALAR(!hunter2)"), tokens("n: !hunter2"))
+        assertEquals(listOf("KEY(n)", "COLON(:)", "SCALAR(!\$5)"), tokens("n: !\$5"))
+        assertEquals(listOf("KEY(n)", "COLON(:)", "SCALAR(!)", "SCALAR(x)"), tokens("n: ! x"))
+        assertEquals(listOf("KEY(n)", "COLON(:)", "SCALAR(a!\"b\")"), tokens("n: a!\"b\""))
+    }
+
     /** Lexing again from the start of any token in the initial state gives the same tokens from there on. */
     fun testRestartsFromAnyTokenInTheInitialState() {
         for (file in corpus()) {

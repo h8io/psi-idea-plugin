@@ -39,6 +39,9 @@ object PsiCfgTokenTypes {
     /** `@name`, the name included. */
     @JvmField val TAG = PsiCfgTokenType("TAG")
 
+    /** `!`, the mark of a secret, before what it marks: a quoted string, a substitution, a call, a block or a sequence. */
+    @JvmField val SECRET = PsiCfgTokenType("SECRET")
+
     /** `#name`, the name included; its arguments follow as tokens of their own. */
     @JvmField val DIRECTIVE = PsiCfgTokenType("DIRECTIVE")
 

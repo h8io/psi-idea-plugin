@@ -21,13 +21,15 @@ interface PsiCfgContainer : PsiElement {
 /** A node of the tree as written: a map, a sequence, a scalar, a substitution, a directive, an injection. */
 sealed interface PsiCfgValue : PsiElement
 
-/** The tag written before a value, by name only: `@duration` gives `duration`. */
+/** The tag written before a value, by name only: `@duration` gives `duration`; a secret's `!` may stand between. */
 private fun tagBefore(element: PsiElement): String? {
     var sibling = element.prevSibling
     while (sibling != null) {
         val type = sibling.node.elementType
         if (type == PsiCfgTokenTypes.TAG) return Interpolation.unquote(sibling.text.substring(1))
-        if (type != PsiCfgTokenTypes.WHITE_SPACE && !PsiCfgTokenTypes.COMMENTS.contains(type)) return null
+        if (type != PsiCfgTokenTypes.WHITE_SPACE && type != PsiCfgTokenTypes.SECRET &&
+            !PsiCfgTokenTypes.COMMENTS.contains(type)
+        ) return null
         sibling = sibling.prevSibling
     }
     return null
@@ -52,6 +54,9 @@ class PsiCfgField(node: ASTNode) : ASTWrapperPsiElement(node) {
             val tag = node.findChildByType(PsiCfgTokenTypes.TAG) ?: return null
             return Interpolation.unquote(tag.text.substring(1))
         }
+
+    /** Whether the value is marked secret, `!` written before it or, for a block opened by indentation, after the `:`. */
+    val secret: Boolean get() = node.findChildByType(PsiCfgTokenTypes.SECRET) != null
 
     override fun getName(): String = keyPath.text
 
@@ -99,6 +104,9 @@ class PsiCfgElement(node: ASTNode) : ASTWrapperPsiElement(node) {
             val tag = node.findChildByType(PsiCfgTokenTypes.TAG) ?: return null
             return Interpolation.unquote(tag.text.substring(1))
         }
+
+    /** Whether the value is marked secret, `!` written before it or last on the line of the `- `. */
+    val secret: Boolean get() = node.findChildByType(PsiCfgTokenTypes.SECRET) != null
 
     override fun toString(): String = "PsiCfgElement"
 }

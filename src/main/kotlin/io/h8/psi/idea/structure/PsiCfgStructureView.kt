@@ -73,8 +73,8 @@ class PsiCfgStructureElement(private val element: PsiElement) : StructureViewTre
 
         override fun getLocationString(): String? =
             when (element) {
-                is PsiCfgField -> describe(element.tag, element.value)
-                is PsiCfgElement -> describe(element.tag, element.value)
+                is PsiCfgField -> describe(element.tag, element.secret, element.value)
+                is PsiCfgElement -> describe(element.tag, element.secret, element.value)
                 else -> null
             }
 
@@ -117,8 +117,8 @@ class PsiCfgStructureElement(private val element: PsiElement) : StructureViewTre
                 else -> emptyList()
             }
 
-        private fun describe(tag: String?, value: PsiCfgValue?): String? {
-            val parts = listOfNotNull(tag?.let { "@$it" }, value?.let { glimpse(it) })
+        private fun describe(tag: String?, secret: Boolean, value: PsiCfgValue?): String? {
+            val parts = listOfNotNull(tag?.let { "@$it" }, if (secret) "!" else null, value?.let { glimpse(it) })
             return parts.joinToString(" ").ifEmpty { null }
         }
 

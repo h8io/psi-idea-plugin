@@ -45,6 +45,7 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
         // dotted keys, tags, null and replacing
         pool.size: @int 10
         pool.timeout := null
+        pool.password: !"changeme"
         greeting: "Hello,<esc>\t</esc>world <subst>{${'$'}</subst><path>server</path><dot>.</dot><path>host</path><subst>}</subst>"
         hosts: "<subst>{${'$'}</subst><path>pool</path><dot>.</dot><path>hosts</path><subst>; </subst><fmt>join</fmt><subst>(</subst><str>", "</str><subst>) ~> </subst><fmt>upper</fmt><subst>}</subst>"
         logs: "<subst>{</subst><dir>#env</dir><paren>(</paren><key>name</key><op>:</op> <str>"LOGS"</str><paren>)</paren><subst>}</subst>/app.log"
@@ -73,6 +74,7 @@ class PsiCfgColorSettingsPage : ColorSettingsPage {
             AttributesDescriptor("Substitution//Path", PsiCfgColors.SUBSTITUTION_PATH),
             AttributesDescriptor("Substitution//Formatter", PsiCfgColors.FORMATTER),
             AttributesDescriptor("Tag", PsiCfgColors.TAG),
+            AttributesDescriptor("Secret (!)", PsiCfgColors.SECRET),
             AttributesDescriptor("Directive", PsiCfgColors.DIRECTIVE),
             AttributesDescriptor("Spread (*)", PsiCfgColors.SPREAD),
             AttributesDescriptor("Punctuation//Operator (: := -)", PsiCfgColors.OPERATOR),
