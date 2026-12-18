@@ -21,10 +21,10 @@ class ParserTest : BasePlatformTestCase() {
         fun walk(element: com.intellij.psi.PsiElement, depth: Int) {
             val line = when (element) {
                 is PsiCfgField -> "field " + element.keyPath.text + (if (element.replaces) " :=" else "") +
-                    (element.tag?.let { " @$it" } ?: "")
+                    (element.tag?.let { " @$it" } ?: "") + (if (element.secret) " !" else "")
                 is PsiCfgMap -> if (element.braced) "{map}" else "map"
                 is PsiCfgSequence -> if (element.bracketed) "[seq]" else "seq"
-                is PsiCfgElement -> "-"
+                is PsiCfgElement -> "-" + (element.tag?.let { " @$it" } ?: "") + (if (element.secret) " !" else "")
                 is PsiCfgScalar -> "scalar " + element.text.lineSequence().first()
                 is PsiCfgInjection -> "inject " + element.text
                 else -> null
@@ -122,6 +122,70 @@ class ParserTest : BasePlatformTestCase() {
               [seq]
                 inject ${'$'}d*
                 scalar e
+            """.trimIndent(),
+            outline(file),
+        )
+    }
+
+    /** `!` stands where a tag does: before a value, last on the line of a block's key or `- `, before an injection. */
+    fun testSecrets() {
+        val file = parse(
+            """
+            db.password: @pg !"x"
+            api: !
+              key: k
+              hosts: [a, b]
+            list:
+              - !
+                k: v
+              - !${'$'}a
+            c { !${'$'}d*, e: 1 }
+            n: !hunter2
+            """.trimIndent(),
+        )
+        assertEquals(
+            """
+            field db.password @pg !
+              scalar "x"
+            field api !
+              map
+                field key
+                  scalar k
+                field hosts
+                  [seq]
+                    scalar a
+                    scalar b
+            field list
+              seq
+                - !
+                  map
+                    field k
+                      scalar v
+                - !
+            field c
+              {map}
+                inject ${'$'}d*
+                field e
+                  scalar 1
+            field n
+              scalar !hunter2
+            """.trimIndent(),
+            outline(file),
+        )
+        val scalar = PsiTreeUtil.findChildrenOfType(file, PsiCfgScalar::class.java).first()
+        assertEquals("pg", scalar.tag)
+    }
+
+    /** A marked injection opens a block as an unmarked one does. */
+    fun testMarkedInjectionOpensABlock() {
+        val file = parse("a:\n  !${'$'}x*\n  b: 1")
+        assertEquals(
+            """
+            field a
+              map
+                inject ${'$'}x*
+                field b
+                  scalar 1
             """.trimIndent(),
             outline(file),
         )

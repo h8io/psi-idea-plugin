@@ -113,6 +113,19 @@ class FeaturesTest : BasePlatformTestCase() {
         assertEquals(emptyList<Any>(), PsiCfgExternalAnnotator.check("t.psi", "b: \"\"\"2+; join(\",\")\n  x\n  \"\"\"\n"))
     }
 
+    /** cfg-psi's own example of secrets reads clean, and its errors of the mark are each reported on their line. */
+    fun testCheckReadsSecrets() {
+        for (name in listOf("secrets__1-reference.psi", "secrets__2-application.psi")) {
+            val text = LexerTest.corpus().single { it.name == name }.readText()
+            assertEquals(name, emptyList<Any>(), PsiCfgExternalAnnotator.check(name, text))
+        }
+        val text = LexerTest.corpus().single { it.name == "secret-errors__source.psi" }.readText()
+        val problems = PsiCfgExternalAnnotator.check("source.psi", text)
+        val lines = problems.map { p -> text.substring(0, p.offset).count { it == '\n' } + 1 }.distinct()
+        assertEquals(listOf(2, 3, 5, 6, 7), lines)
+        assertFalse(problems.joinToString { it.message }, problems.any { it.message.contains("abc") })
+    }
+
     fun testEditorShowsTheErrors() {
         myFixture.configureByText("t.psi", "a: 1\nb:c\nc: \"\"\"; bang\n  x\n  \"\"\"\n")
         val highlights = myFixture.doHighlighting()
@@ -154,6 +167,30 @@ class FeaturesTest : BasePlatformTestCase() {
             ),
             render(PsiCfgStructureElement(file), 0),
         )
+    }
+
+    fun testStructureShowsTheMark() {
+        val file = myFixture.configureByText("t.psi", "pw: @pg !\"x\"\napi: !\n  key: k\nlist:\n  - !${dollar}a") as PsiCfgFile
+        fun render(element: PsiCfgStructureElement, depth: Int): List<String> =
+            listOf("  ".repeat(depth) + element.presentation.presentableText + (element.presentation.locationString?.let { " ($it)" } ?: "")) +
+                element.children.flatMap { render(it as PsiCfgStructureElement, depth + 1) }
+        assertEquals(
+            listOf("t.psi", "  pw (@pg ! \"x\")", "  api (!)", "    key (k)", "  list ([1])", "    - (! ${dollar}a)"),
+            render(PsiCfgStructureElement(file), 0),
+        )
+    }
+
+    fun testTheMarkHasItsColour() {
+        val highlighter = PsiCfgSyntaxHighlighter()
+        val lexer = highlighter.highlightingLexer
+        lexer.start("a: !\"x\"\nb: !x")
+        val tokens = mutableListOf<Pair<String, List<TextAttributesKey>>>()
+        while (lexer.tokenType != null) {
+            tokens += lexer.tokenText to highlighter.getTokenHighlights(lexer.tokenType!!).toList()
+            lexer.advance()
+        }
+        assertTrue(tokens.toString(), "!" to listOf(PsiCfgColors.SECRET) in tokens)
+        assertTrue(tokens.toString(), "!x" to listOf(PsiCfgColors.SCALAR) in tokens)
     }
 
     fun testPaintsWhatTokensHold() {

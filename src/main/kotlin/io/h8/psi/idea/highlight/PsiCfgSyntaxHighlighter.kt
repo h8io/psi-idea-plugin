@@ -32,6 +32,7 @@ class PsiCfgSyntaxHighlighter : SyntaxHighlighterBase() {
             T.RAW_TEXT_BLOCK to PsiCfgColors.STRING,
             T.SUBSTITUTION to PsiCfgColors.SUBSTITUTION,
             T.TAG to PsiCfgColors.TAG,
+            T.SECRET to PsiCfgColors.SECRET,
             T.DIRECTIVE to PsiCfgColors.DIRECTIVE,
             T.COLON to PsiCfgColors.OPERATOR,
             T.REPLACE to PsiCfgColors.OPERATOR,
