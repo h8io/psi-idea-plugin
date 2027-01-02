@@ -43,13 +43,33 @@ private class Parsing(private val b: PsiBuilder) {
 
     private val token: IElementType? get() = b.tokenType
 
-    /** The column of the current token, from 0. */
+    /**
+     * The column the current token's item starts at, from 0: that of the first doc comment before the token on its
+     * line, if there is one, and of the token otherwise. Any other comment is part of the indentation.
+     */
     private fun column(): Int {
-        val offset = b.currentOffset
+        val offset = itemStart()
         var p = offset
         while (p > 0 && text[p - 1] != '\n' && text[p - 1] != '\r') p--
         return offset - p
     }
+
+    private fun itemStart(): Int {
+        var start = b.currentOffset
+        var i = -1
+        while (true) {
+            val type = b.rawLookup(i) ?: return start
+            if (type == T.WHITE_SPACE) {
+                if (breaksLine(i)) return start
+            } else if (type == T.DOC_COMMENT) start = b.rawTokenTypeStart(i)
+            else if (!T.COMMENTS.contains(type)) return start
+            i--
+        }
+    }
+
+    /** Whether the whitespace `i` tokens from the current one holds a newline. */
+    private fun breaksLine(i: Int): Boolean =
+        (b.rawTokenTypeStart(i) until b.rawTokenTypeStart(i + 1)).any { text[it] == '\n' || text[it] == '\r' }
 
     /** Whether the current token starts its line: a newline outside comments between it and the token before it. */
     private fun atLineStart(): Boolean {
@@ -57,9 +77,7 @@ private class Parsing(private val b: PsiBuilder) {
         while (true) {
             val type = b.rawLookup(i) ?: return true
             if (type == T.WHITE_SPACE) {
-                val start = b.rawTokenTypeStart(i)
-                val end = b.rawTokenTypeStart(i + 1)
-                for (k in start until end) if (text[k] == '\n' || text[k] == '\r') return true
+                if (breaksLine(i)) return true
             } else if (!T.COMMENTS.contains(type)) return false
             i--
         }

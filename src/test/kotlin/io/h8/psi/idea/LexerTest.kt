@@ -142,6 +142,19 @@ class LexerTest : TestCase() {
         )
     }
 
+    /** `!` marks the block below past whitespace and comments. */
+    fun testSecretEndsLine() {
+        fun marked(text: String) = "SECRET(!)" in tokens(text)
+        assertTrue(marked("p: ! \n  k: v"))
+        assertTrue(marked("p: ! // c\n  k: v"))
+        assertTrue(marked("p: !// c\n  k: v"))
+        assertTrue(marked("p: ! /* c */ \t/**/ // d\n  k: v"))
+        assertTrue(marked("p: ! /* a /* b */ c */\n  k: v"))
+        assertTrue(marked("p: !/* c\n */\n  k: v"))
+        assertFalse(marked("n: ! /* c */ x"))
+        assertFalse(marked("n: ! /** d */"))
+    }
+
     /** `!` marks what is not a bare word, after a tag if any; before a bare word, or followed by a space, it is text. */
     fun testSecrets() {
         assertEquals(listOf("KEY(p)", "COLON(:)", "SECRET(!)", "STRING(\"x\")"), tokens("p: !\"x\""))
