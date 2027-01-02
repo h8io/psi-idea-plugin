@@ -77,6 +77,11 @@ class ParserTest : BasePlatformTestCase() {
         )
     }
 
+    /** A `!` marks the block below past a comment. */
+    fun testSecretBlockPastComment() {
+        assertEquals("field api !\n  map\n    field k\n      scalar v\nfield z\n  scalar 1", outline(parse("api: ! // c\n  k: v\nz: 1")))
+    }
+
     /** A line that starts with a doc comment starts where the comment does; any other comment is indentation. */
     fun testDocCommentStartsItsLine() {
         val sources = listOf(

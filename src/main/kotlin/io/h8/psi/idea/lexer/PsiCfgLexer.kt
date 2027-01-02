@@ -137,16 +137,49 @@ class PsiCfgLexer : LexerBase() {
 
     /**
      * Whether a `!` before `p` marks what follows it secret, as cfg-psi tells: a value in quotes, a substitution, a call,
-     * a block or a sequence touching it, the end of its line, or a second `!` or a tag, which cfg-psi reports. Before
-     * anything else it is text, as in `!hunter2`.
+     * a block or a sequence touching it, the end of its line, past whitespace and comments or not, or a second `!` or a
+     * tag, which cfg-psi reports. Before anything else it is text, as in `!hunter2`.
      */
     private fun marks(p: Int): Boolean {
-        if (p >= end || buffer[p] == '\n' || (buffer[p] == '\r' && at(p + 1, '\n'))) return true
+        if (endsLine(p)) return true
         return when (buffer[p]) {
             '"', '\'', '#', '{', '[', '!', '@' -> true
             '$' -> at(p + 1, '{') || Interpolation.wholeSubstitution(buffer, p, end) >= 0
             else -> false
         }
+    }
+
+    /** Whether nothing but whitespace and comments stands between `p` and the end of its line, a doc comment being more. */
+    private fun endsLine(p: Int): Boolean {
+        var q = p
+        while (q < end) {
+            val c = buffer[q]
+            if (c == '\n' || (c == '\r' && at(q + 1, '\n')) || (c == '/' && at(q + 1, '/'))) return true
+            if (c == ' ' || c == '\t') q++
+            else if (c == '/' && at(q + 1, '*') && !(at(q + 2, '*') && !at(q + 3, '/'))) {
+                q = commentEnd(q)
+                // one with no end, which cfg-psi reports, ends nothing
+                if (q < 0) return false
+            } else return false
+        }
+        return true
+    }
+
+    /** The end of the block comment, nested ones inside it, that starts at `p`, or -1. */
+    private fun commentEnd(p: Int): Int {
+        var depth = 0
+        var q = p
+        while (q + 1 < end) {
+            if (buffer[q] == '/' && buffer[q + 1] == '*') depth++
+            else if (buffer[q] == '*' && buffer[q + 1] == '/') depth--
+            else {
+                q++
+                continue
+            }
+            q += 2
+            if (depth == 0) return q
+        }
+        return -1
     }
 
     /**
