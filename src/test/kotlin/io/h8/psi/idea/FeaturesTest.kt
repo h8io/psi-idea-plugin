@@ -131,8 +131,10 @@ class FeaturesTest : BasePlatformTestCase() {
         val text = LexerTest.corpus().single { it.name == "secret-errors__source.psi" }.readText()
         val problems = PsiCfgExternalAnnotator.check("source.psi", text)
         val lines = problems.map { p -> text.substring(0, p.offset).count { it == '\n' } + 1 }.distinct()
-        assertEquals(listOf(2, 3, 5, 6, 7), lines)
-        assertFalse(problems.joinToString { it.message }, problems.any { it.message.contains("abc") })
+        assertEquals(listOf(2, 3, 5, 6, 7, 9, 11, 13), lines)
+        for (secret in listOf("abc", "hunter2", "'wo'")) {
+            assertFalse(secret, problems.any { it.message.contains(secret) })
+        }
     }
 
     fun testEditorShowsTheErrors() {
