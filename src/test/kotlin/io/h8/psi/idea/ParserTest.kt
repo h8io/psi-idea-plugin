@@ -77,6 +77,33 @@ class ParserTest : BasePlatformTestCase() {
         )
     }
 
+    /** A line that starts with a doc comment starts where the comment does; any other comment is indentation. */
+    fun testDocCommentStartsItsLine() {
+        val sources = listOf(
+            "a:\n  /** d */ b: 1\n  c: 2" to
+                "field a\n  map\n    field b\n      scalar 1\n    field c\n      scalar 2",
+            "a:\n  /** d\n  e */ b: 1\n  c: 2" to
+                "field a\n  map\n    field b\n      scalar 1\n    field c\n      scalar 2",
+            "a:\n  x: 1\n/** d */ b: 2" to
+                "field a\n  map\n    field x\n      scalar 1\nfield b\n  scalar 2",
+            "/** d */ a:\n  b: 1" to
+                "field a\n  map\n    field b\n      scalar 1",
+            "a:\n/** d */ b: 1" to
+                "field a\nfield b\n  scalar 1",
+            "a:\n  b:\n  /** d */ c: 1" to
+                "field a\n  map\n    field b\n    field c\n      scalar 1",
+            "a:\n  - /** d */ b: 1\n    c: 2" to
+                "field a\n  seq\n    -\n      map\n        field b\n          scalar 1\n        field c\n          scalar 2",
+            "a:\n  /* c */ /** d */ b: 1\n          c: 2" to
+                "field a\n  map\n    field b\n      scalar 1\n    field c\n      scalar 2",
+            "a:\n      /** d */\n  b: 1\n  c: 2" to
+                "field a\n  map\n    field b\n      scalar 1\n    field c\n      scalar 2",
+            "a:\n  /* c */ b: 1\n          c: 2" to
+                "field a\n  map\n    field b\n      scalar 1\n    field c\n      scalar 2",
+        )
+        for ((source, tree) in sources) assertEquals(source, tree, outline(parse(source)))
+    }
+
     fun testMapElements() {
         val file = parse(
             """
